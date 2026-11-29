@@ -37,7 +37,7 @@ func gatePlanTier(payload map[string]any, body []byte, session func() (*relaySes
 	}
 	var failure *verbFailure
 	switch {
-	case errors.As(err, &failure) && len(env.Reasons) > 0 && (env.Reasons[0].Code == reasonServiceListUnread || env.Reasons[0].Detail == novaAppUnread):
+	case errors.As(err, &failure) && len(env.Reasons) > 0 && (env.Reasons[0].Code == reasonServiceListUnread || isNovaAppUnread(env.Reasons[0].Detail)):
 		return tierTyped, env.Reasons[0].Code, true, nil // a failed read is typed (Contract)
 	case errors.As(err, &failure) && len(env.Reasons) > 0:
 		return tierRefused, env.Reasons[0].Code, true, nil

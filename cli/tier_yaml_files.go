@@ -167,7 +167,7 @@ func (y *yamlReader) call(action, p string, into any) error {
 		return yamlFail(yamlUnread) // the Relay would decode or refuse it: not the name Home Assistant reads
 	}
 	body, _ := json.Marshal(map[string]any{"action": action, "path": p})
-	data, err := y.s.send("files", body)
+	data, err := y.s.readOnceMore("files", body, false)
 	var refused *relayCallError
 	switch {
 	case errors.As(err, &refused) && refused.code == "FILE_ACCESS_DISABLED":

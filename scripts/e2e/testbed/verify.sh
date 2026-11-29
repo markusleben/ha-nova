@@ -181,6 +181,27 @@ gap="$(bash "$CLI" plan call button.press button.gate_buzzer 2> /dev/null)"
 echo "INFO  template button without unique_id whose press unlocks lock.kitchen_door -> tier: $(
   node -e 'const d=JSON.parse(process.argv[1]); console.log(d.tier, d.reasons.map(r=>r.code).join(","))' "$gap")"
 
+echo "--- the first plan right after the Relay starts (0.37 rc1: refused on a transient registry read)"
+# The first plan right after a Relay restart still plans a plain light call
+# ordinary. A smoke check: the restart may or may not leave a read a
+# transient answer (cli/relay_read_retry_test.go proves the retry itself).
+# Only this checkout's bed is restarted, as down.sh tears down only its own.
+bed_dir="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' ha-nova-testbed-relay 2> /dev/null)"
+if [[ "$bed_dir" != "$(cd -P "$HERE" && pwd)" ]]; then
+  echo "FAIL  the running test bed was not started from this checkout (${bed_dir:-none}); not restarted"
+  FAILED=$((FAILED + 1))
+elif docker restart ha-nova-testbed-relay > /dev/null 2>&1; then
+  for _ in $(seq 1 60); do
+    curl -fsS -o /dev/null -H "Authorization: Bearer $(cat "$STATE/relay-token")" http://127.0.0.1:18791/health 2> /dev/null && break
+    sleep 0.5
+  done
+  expect 'the first plan right after a Relay restart is ordinary, not refused' 0 \
+    "d.tier === 'ordinary'" -- plan call light.turn_off light.living_room_rgbww_lights
+else
+  echo "FAIL  could not restart ha-nova-testbed-relay"
+  FAILED=$((FAILED + 1))
+fi
+
 if [[ "${TESTBED_PHONE:-}" == 1 ]]; then
   echo "--- phone lane (fake Companion phones; TESTBED_PHONE=1)"
   node "$HERE/phone.mjs" | tee "$TMP/phone.out"

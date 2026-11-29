@@ -69,10 +69,10 @@ func TestAWarmServiceListWithNoAnswerIsReadAgain(t *testing.T) {
 }
 
 func TestAServiceListTheEngineCannotReadStillRefusesAndSaysWhy(t *testing.T) {
-	h, reads := servicesHarness(t, 2)
+	h, reads := servicesHarness(t, 3) // the warm read, then the engine's own and its one retry (relay_read_retry.go)
 	exit, env := h.run(runCallCommand, "light.turn_off", "light.kitchen")
-	wantUnlisted(t, "both reads unanswered", h, exit, env, reasonServiceListUnread)
-	if detail := env.Reasons[0].Detail; detail != "UPSTREAM_HTTP_TIMEOUT (HTTP 502)" || reads() != 2 {
+	wantUnlisted(t, "every read unanswered", h, exit, env, reasonServiceListUnread)
+	if detail := env.Reasons[0].Detail; detail != "UPSTREAM_HTTP_TIMEOUT (HTTP 502)" || reads() != 3 {
 		t.Fatalf("detail %q, service list reads %d", detail, reads())
 	}
 }

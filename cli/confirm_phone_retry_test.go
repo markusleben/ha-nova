@@ -172,7 +172,7 @@ func TestPhoneCheckThatFailsOnceAsksOnce(t *testing.T) {
 func TestPhoneLookupReadsAFailedServiceListAgain(t *testing.T) {
 	h, _, _ := familyLink(t)
 	seedLink(t, h, &markusLink)
-	failReads(h.f, 1, serviceList)
+	failReads(h.f, 2, serviceList) // the read and its one retry (relay_read_retry.go)
 	s, err := newRelaySession(h.paths, verbOptions{})
 	if err != nil {
 		t.Fatal(err)
