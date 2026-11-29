@@ -1,0 +1,18 @@
+{
+  "issues": {
+    "inbox_device": {
+      "title": "A new device waits in the inbox",
+      "fix_flow": {
+        "step": {
+          "set_name": {
+            "title": "Name the new device",
+            "description": "Give the device that waits in the inbox a name. It is then added to Home Assistant under that name; nothing is removed.",
+            "data": {
+              "device_name": "Name"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -110,6 +110,9 @@ var rawSceneConfigPath = regexp.MustCompile(`^/api/config/scene/config/[A-Za-z0-
 // item's own typed flag only ever raises it.
 func rawItemTier(n *rawNamer, item rawRequest, payload map[string]any) (tierLevel, string) {
 	level, why := rawRequestTier(n, item.Endpoint, payload)
+	if item.Endpoint == "core" { // a dialog's declared steps (flow_steps.go)
+		level, why = rawFlowDialogTier(n, payload, level, why)
+	}
 	if item.Endpoint == "supervisor" {
 		level, why = rawSupervisorTier(payload)
 	}

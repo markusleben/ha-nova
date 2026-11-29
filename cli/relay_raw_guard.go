@@ -86,6 +86,9 @@ func checkRawRelayRequest(endpoint string, body []byte) error {
 		if err := checkRawCore(method, raw); err != nil {
 			return err
 		}
+		if _, _, _, refusal := rawFlowSteps(payload); refusal != nil {
+			return refusal
+		}
 		return checkRawCoreBody(method, raw, payload["body"])
 	case "ws":
 		// The Relay sends `message` from a collect_events envelope (a body

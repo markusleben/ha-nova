@@ -25,6 +25,7 @@ OWNER_PASSWORD="${TESTBED_OWNER_PASSWORD:-testbed-password-1234}"
 COMPOSE=(docker compose -f "$HERE/docker-compose.yml")
 if [[ -n "$OVERLAY" ]]; then COMPOSE+=(-f "$OVERLAY/docker-compose.yml"); fi
 # TESTBED_FILES=1: the Relay reads and writes /config (docker-compose.files.yml).
+# TESTBED_REPAIR=1: a fixable repair with a one-form fix dialog (agent-repair.mjs).
 if [[ "${TESTBED_FILES:-}" == 1 ]]; then COMPOSE+=(-f "$HERE/docker-compose.files.yml"); fi
 start_ts=$(date +%s)
 
@@ -68,6 +69,10 @@ printf '%s' "${TESTBED_OWNER:-}" > "$STATE/owner"
 [[ "${TESTBED_FILES:-}" != 1 ]] || touch "$STATE/files" # phone.mjs recreates the Relay with it
 cp -R "$HERE/config/." "$STATE/config/"
 if [[ -n "$OVERLAY" ]]; then cp -R "$OVERLAY/config/." "$STATE/config/"; fi
+if [[ "${TESTBED_REPAIR:-}" == 1 ]]; then # a fixable repair whose dialog asks one name (agent-repair.mjs)
+  mkdir -p "$STATE/config/custom_components" && cp -R "$HERE/repair-flow/testbed_repair" "$STATE/config/custom_components/"
+  printf 'testbed_repair:\n' >> "$STATE/config/configuration.yaml"
+fi
 if [[ "${TESTBED_FILES:-}" == 1 ]]; then # MAR-245: a YAML thermostat and its template heater, read from /config (yaml-heater.mjs)
   cp "$HERE"/yaml-heater/*.yaml "$STATE/config/"
   printf 'climate mar245: !include yaml_heater_climate.yaml\ntemplate mar245: !include yaml_heater_switch.yaml\n' >> "$STATE/config/configuration.yaml"

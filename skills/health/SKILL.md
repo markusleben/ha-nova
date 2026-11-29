@@ -60,7 +60,7 @@ For WS payloads:
 - area registry (optional, only when human-readable area names are shown): `{"type":"config/area_registry/list"}`
 - system health: `{"message":{"type":"system_health/info"},"collect_events":{"until_type":"finish","max_events":100,"timeout_ms":10000}}`
 
-`system_health/info` returns `data.events`: `initial`, zero or more `update`, then `finish`. The Relay enforces `until_type`, `max_events`, and `timeout_ms`. On `data: null`, `UNSUPPORTED_WS_TYPE`, `VALIDATION_ERROR`, or unsupported events, continue; say system-health details need a relay at the enforced floor.
+`system_health/info` returns `data.events`: `initial`, any `update`s, then `finish`. The Relay enforces `until_type`, `max_events`, and `timeout_ms`. On `data: null`, `UNSUPPORTED_WS_TYPE`, `VALIDATION_ERROR`, or unsupported events, continue; say system-health details need a relay at the enforced floor.
 
 ## Data Shapes
 
@@ -79,7 +79,7 @@ Private detail uses explicit, minimal source fields — never more:
 - device registry: `id`, `name_by_user`, `name`, `area_id`, `parent_device_id`, `config_entry_id` — effective area is the row's own `area_id`, else the parent's (`../ha-nova/membership-resolution.md` → Device rows)
 - config entries: existing state/domain fields plus `title`, sanitized before display
 
-Before accepting a source, require `ok:true`, a 2xx REST `data.status`, and valid types for every required row field. If a shape differs, mark that source unavailable and continue. Do not show parser or `jq` errors; mention only the affected source in coverage.
+Before accepting a source, require `ok:true`, a 2xx REST `data.status`, and valid types for every required row field. Otherwise mark it unavailable and continue. Do not show parser or `jq` errors; mention only the affected source in coverage.
 
 Use `--jq-file` for non-trivial filters; prefer field equality and type checks over shell-escaped regex.
 
@@ -171,7 +171,7 @@ Severity never depends on color alone: `🔴`/`🟠`/`🟡` pairs with plain-lan
 0. "Is my HA OK", slow, or backup works: `checkup.md` first.
 1. Read `/api/config`, `/api/components`, and `/api/states`.
 2. Read `repairs/list_issues` and `config_entries/get` through WS.
-3. When at least one state is `unavailable` or `unknown`, attempt both full registry reads from Availability Analysis; read the area registry only when area names will be shown. If a registry source fails, continue with available evidence and state the attribution limitation.
+3. When at least one state is `unavailable` or `unknown`, attempt both full registry reads from Availability Analysis; read the area registry only when showing area names. If one fails, continue and state the attribution limitation.
 4. If a relay-outdated warning appeared this session, skip `system_health/info`; say system-health details need the relay updated to the enforced floor and include the current relay version.
 5. Otherwise read `system_health/info` and parse `data.events`.
 6. Build the report per Report Order, Availability Analysis, and the Behavior rules; bind each conclusion to the data source used.
@@ -182,7 +182,7 @@ Resolve `domain` and `issue_id` from `repairs/list_issues`. One WS item `{"type"
 
 ### Fix a Repair
 
-Resolve `domain`, `issue_id`, `is_fixable:true`. Follow `../ha-nova/live-schema-preflight.md` repair-description lookup: POST `{"handler":"<domain>","issue_id":"<id>"}` to `/api/repairs/issues/fix`; GET/POST at `/api/repairs/issues/fix/<flow_id>`. Each uses `plan raw` + `apply`, including GET/empty submits. Inspect domain/translation and live schema BEFORE start/EVERY step. Delete/remove: request `typed:true` onward; new destruction needs fresh typed confirmation. Unknown effects/boundaries: UI.
+Resolve `domain`, `issue_id`, `is_fixable:true`. Follow `../ha-nova/live-schema-preflight.md` repair-description lookup: POST `{"handler":"<domain>","issue_id":"<id>"}` to `/api/repairs/issues/fix`; GET/POST at `/api/repairs/issues/fix/<flow_id>`, each via `plan raw` + `apply`, GET/empty submits included. Translation-known forms go on the start as `"steps":[{"step_id":"<id>","body":{…}}]`: one plan confirms the dialog; `FLOW_DIVERGED`: it showed otherwise, cancelled. Inspect domain/translation and live schema BEFORE start/every undeclared step. Delete/remove: `typed:true` onward; new destruction needs fresh typed confirmation. Unknown effects/boundaries: UI.
 
 Secrets/external/progress: hand off to **Settings > System > Repairs**, never collect secrets. Declared exception to the Safety Core's delete rule (`../ha-nova/confirmation.md` → Confirmation Tiers): cancel only this skill's unfinished flow (ephemeral DELETE on cancel/UI restart). `abort` is not success. After `create_entry`, re-read issue AND affected resource: absence proves dismissal, not remediation; missing effect evidence means unverified. Uncertainty/`next_flow`: shared preflight, never blind retries.
 
@@ -196,7 +196,7 @@ bare "N more".
 These names are semantic output slots, not literal headings. Do not mix English labels with localized prose unless the label is a Home Assistant state/value.
 Sort before localization; localize labels, ordinals, classifications, overall phrases, modes, next steps. No hard-coded installation text:
 
-- `Status` (answer-first lead. Compute overall internally as `ok`, `attention`, or `limited`, but show the overall value as a localized human phrase, not the raw enum — plus active modes, checked time, and the one-sentence conclusion; all source coverage lives in `Coverage`, never here)
+- `Status` (answer-first lead. Compute overall internally as `ok`, `attention`, or `limited`, but show the overall value as a localized human phrase, not the raw enum — plus active modes, checked time, and the one-sentence conclusion; source coverage only in `Coverage`)
 - `Actions` (prioritized action summary)
 - `Repairs`
 - `Integrations`
@@ -207,7 +207,7 @@ Sort before localization; localize labels, ordinals, classifications, overall ph
 - `Coverage`
 - `Next step`
 
-Keep Home Assistant state values such as `unavailable`, `unknown`, `setup_error`, `setup_retry`, and `not_loaded` literal when they are evidence, with a short localized explanation when helpful; a shown entity ID stays literal. Do not dump raw JSON, full logs, or full unrequested inventories —
+Keep Home Assistant state values such as `unavailable`, `unknown`, `setup_error`, `setup_retry`, and `not_loaded` literal when they are evidence, with a short localized explanation; a shown entity ID stays literal. Do not dump raw JSON, full logs, or full unrequested inventories —
 detail follows the mode and the budgets in `availability-analysis.md`.
 
 Choose one safest `Next step` from the same ranked finding ledger as

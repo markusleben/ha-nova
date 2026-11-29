@@ -75,6 +75,16 @@ describe("core proxy endpoint", () => {
     });
   });
 
+  it("keeps a flow start's steps for the safety check and never forwards them", async () => {
+    const seen: unknown[] = [];
+    const parsed = parseCoreRequest({ method: "post", path: "/api/repairs/issues/fix", body: { handler: "h" }, steps: [{ step_id: "set_name", body: { device_name: "Bad" } }] });
+    expect(parsed).toEqual({ method: "POST", path: "/api/repairs/issues/fix", body: { handler: "h" }, steps: [{ step_id: "set_name", body: { device_name: "Bad" } }] });
+    await createCoreForwarder({ coreClient: { request: async (input) => { seen.push(input); return { status: 200, body: {} }; } } })(parsed);
+    expect(seen).toEqual([{ method: "POST", path: "/api/repairs/issues/fix", body: { handler: "h" } }]);
+    expect(() => parseCoreRequest({ method: "POST", path: "/api/repairs/issues/fix", steps: "set_name" })).toThrow();
+    expect(parseCoreRequest({ method: "GET", path: "/api/states" })).not.toHaveProperty("steps");
+  });
+
   it("forwards non-crud /api path without allowlist filter", async () => {
     const router = createRouter();
 
