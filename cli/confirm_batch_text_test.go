@@ -33,7 +33,7 @@ func TestBatchWindowShowsEveryItem(t *testing.T) {
 	w := useWindow(t, windowConfirmed)
 	exit, env := h.batch(batchFour(h)...)
 	if exit != 3 || env.Plan.Channel != channelWindow || env.Plan.Code != "" || env.Say != batchFourList+" "+sayWindowAsk("en") ||
-		!strings.Contains(env.NextStep, "apply --plan "+env.Plan.ID+" without --confirm") || strings.Contains(env.NextStep, "up to 2 minutes") ||
+		!strings.Contains(env.NextStep, "apply --plan "+env.Plan.ID+" --wait without --confirm") || strings.Contains(env.NextStep, "up to 10 minutes, in Claude Code") ||
 		!strings.HasSuffix(env.NextStep, " Give that apply up to 10 minutes: it checks each one again, sends it, and checks it after, in turn.") {
 		t.Fatalf("plan batch: exit %d say %q next %q", exit, env.Say, env.NextStep)
 	}

@@ -23,7 +23,9 @@
 //      starts with TESTBED_FILES=1)
 //   h  calm edits in a home with real-home listeners (testbed/calm.mjs)
 //   i  late answer (#1183): an unlock tapped on the phone b linked 30 s after its question,
-//      past the App's 25 s wait poll (POLL_MS), still applies; every earlier row answers fast
+//      past the App's 25 s wait poll (POLL_MS), still applies; then apply --wait with a tap
+//      120 s after its question (past the plain 90 s wait) applies in that one call;
+//      every earlier row answers fast
 //   j  ask count per friction row (testbed/ask-count.mjs) with the tag's Linux binary,
 //      MAR-209's M row and the headless S5H row (MAR-244: no display, no Secret Service,
 //      a private key file, the chat code, then the phone) included
@@ -211,6 +213,7 @@ async function phone() {
 // 20 s), before the App answered its 25 s wait poll: every typed confirm answered
 // later failed with CONFIRM_UNAVAILABLE, and nothing was sent.
 const LATE_MS = 30_000; // after the question reached the phone: the CLI is in its first wait poll by then
+const WAIT_LATE_MS = 120_000; // past the plain apply's 90 s wait, inside the ask's 3 minutes
 async function late() {
   await cli(["version"], join(WORK, "late-version.log"));
   const cfg = join(STATE, "rc-home/.config/ha-nova/config.json");
@@ -226,6 +229,16 @@ async function late() {
   const secs = (Date.now() - t) / 1000;
   row("i", `late tap: tapped ${LATE_MS / 1000} s after the question, it applies (#1183)`, tapped && applied.status === "verified" ? "PASS" : "FAIL",
     `apply ${secs.toFixed(1)} s -> ${applied.status ?? "-"}${applied.error ? ` ${applied.error.code}` : ""}${tapped ? "" : ", no question reached the phone"}`, join(WORK, "late-apply.json"));
+  await relock();
+  // apply --wait (0.37): a tap past the plain 90 s wait still applies in the same call.
+  const waiting = json((await cli(["plan", "call", "lock.unlock", "lock.front_door"], join(WORK, "wait-plan.json"))).out);
+  await resetPushes();
+  const w = Date.now();
+  const held = cli(["apply", "--plan", waiting.plan?.id ?? "", "--wait"], join(WORK, "wait-apply.json"));
+  const waited = await approve(180_000, WAIT_LATE_MS).then(() => true, () => false);
+  const done = json((await held).out);
+  row("i", `apply --wait: tapped ${WAIT_LATE_MS / 1000} s after the question, one apply applies`, waited && done.status === "verified" ? "PASS" : "FAIL",
+    `apply ${((Date.now() - w) / 1000).toFixed(1)} s -> ${done.status ?? "-"}${done.error ? ` ${done.error.code}` : ""}${waited ? "" : ", no question reached the phone"}`, join(WORK, "wait-apply.json"));
   await relock();
 }
 

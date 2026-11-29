@@ -60,7 +60,7 @@ func TestWindowPlanConfirmsInTheWindow(t *testing.T) {
 	plan := env.Plan
 	if plan.Channel != channelWindow || plan.Code != "" || !strings.HasSuffix(env.Say, sayWindowAsk("en")) ||
 		strings.Contains(env.Say, "one-time code") || strings.Contains(env.Say, sayChatNote("en")) ||
-		!strings.Contains(env.NextStep, "apply --plan "+plan.ID+" without --confirm") || !strings.Contains(env.NextStep, "Never ask for a code") ||
+		!strings.Contains(env.NextStep, "apply --plan "+plan.ID+" --wait without --confirm") || !strings.Contains(env.NextStep, "Never ask for a code") ||
 		strings.Contains(env.NextStep, "HA_NOVA_SERVER") {
 		t.Fatalf("window plan: %+v say %q", plan, env.Say)
 	}

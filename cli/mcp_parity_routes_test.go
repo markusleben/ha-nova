@@ -24,6 +24,7 @@ var mcpParityExempt = map[string]string{
 // its subcommand, then its command.
 var mcpParityRoutes = map[string]string{
 	"apply": "ha_apply", "apply --plan": "ha_apply plan_id", "apply --confirm": "ha_apply confirm_code", "apply --no-snapshot": "ha_apply no_snapshot",
+	"apply --wait": "chat calls keep their own wait: a re-call joins the still-open ask",
 	"call": "ha_call service", "call --match": "ha_call match", "call --area": "ha_call area", "call --device": "ha_call device",
 	"call --set": "ha_call data", "call --data-file": "ha_call data", "call --response": "ha_call response", "call --skill": "ha_call skill",
 	"diff": "ha_read endpoint=diff", "diff --before": "ha_read before", "diff --after": "ha_read after", "diff --out": "ha_read endpoint=diff",

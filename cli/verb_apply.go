@@ -24,7 +24,7 @@ the plan and exits 3; run "ha-nova apply" after the user confirms the preview
 Exit: 0 verified/accepted, 3 needs confirmation, 4 refused, 5 ambiguous or
 not found, 6 unverified/failed, 7 outcome unknown (verify; never retry).`
 
-const applyUsage = "ha-nova apply [--confirm <code>] --plan <id>"
+const applyUsage = "ha-nova apply [--confirm <code>] --plan <id> [--wait]"
 
 const applyHelp = applyUsage + `
 
@@ -40,7 +40,9 @@ the user (up to 90 s); where a phone is linked, the phone asks at the same
 time and the first answer counts; if the window can't open, the phone alone
 decides, else apply returns a new plan. One with "channel": "phone" sends
 Confirm/Cancel to the phone linked to HA NOVA (Companion app) and waits the
-same way. After apply, "plan.channel" says where the user confirmed.
+same way. With --wait, apply waits for the person's answer as long as the
+ask stays open (3 minutes after it opens) instead of about 90 s: give the
+command 10 minutes. After apply, "plan.channel" says where the user confirmed.
 Config plans (plan write/delete/revert) save the config once and send no
 reload, wait read-only until Home Assistant has loaded it (a delete: until
 it stopped), and verify; an update lands on the undo stack, and a delete (and
@@ -98,10 +100,15 @@ func applyVerb(call *verbCall, paths runtimePaths, args []string) int {
 }
 
 type applyRequest struct {
-	opts       verbOptions
-	id, code   string
-	noSnapshot bool
+	opts             verbOptions
+	id, code         string
+	noSnapshot, wait bool
 }
+
+// applyFullWait: apply --wait waits as long as the ask stays open (it opens
+// after a check of up to cliCheckBudget), not cliWindowWait. Opt-in: a host
+// that ends a command after 120 s would cut it after the person's OK.
+func applyFullWait() time.Duration { return cliCheckBudget + gateAskLife }
 
 func parseApplyArgs(call *verbCall, args []string) (req applyRequest, exit int, ok bool) {
 	req.opts.call = call
@@ -110,12 +117,16 @@ func parseApplyArgs(call *verbCall, args []string) (req applyRequest, exit int, 
 	fs.StringVar(&req.id, "plan", "", "plan id from plan/call (p_ + 12 hex)")
 	fs.StringVar(&req.code, "confirm", "", "the one-time code from HA NOVA, exactly as the user typed it (typed plans only)")
 	fs.BoolVar(&req.noSnapshot, "no-snapshot", false, "delete plans: proceed without the pre-delete config snapshot (only after the user chose that)")
+	fs.BoolVar(&req.wait, "wait", false, "wait for the person's answer as long as the ask stays open (give the command 10 minutes)")
 	positional, err := parseVerbArgs(fs, &req.opts, args, applyHelp)
 	if err == nil && (len(positional) != 0 || !planIDPattern.MatchString(req.id)) {
 		err = errors.New("Usage: " + applyUsage)
 	}
 	if err != nil {
 		return req, verbUsageError(call, "apply", err), false
+	}
+	if req.wait && call == nil { // an MCP or chat call keeps its own wait (mcp_server.go)
+		windowWait = applyFullWait()
 	}
 	return req, 0, true
 }
