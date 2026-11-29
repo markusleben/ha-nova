@@ -398,7 +398,7 @@ func (a *phoneAsking) finish() (env verbEnvelope, exit int, asked bool) {
 		switch still, unread := phoneStillLinked(s, a.setup, a.deadline); {
 		case unread:
 			return windowStopped(s, "refused", "CONFIRM_UNAVAILABLE", "HA NOVA couldn't re-check the linked phone in Home Assistant after the tap",
-				fmt.Sprintf("Tell the user nothing changed: their tap arrived, but HA NOVA couldn't re-check the linked phone in Home Assistant, so nothing ran. Run ha-nova apply --plan %s again (a new notification goes to their phone) only after they say they still want it; never ask them for a code.", id))
+				fmt.Sprintf("Tell the user nothing changed: their tap arrived, but HA NOVA couldn't re-check the linked phone in Home Assistant, so nothing ran. Run ha-nova apply --plan %s --wait again (a new notification goes to their phone; "+applyWaitBudget+") only after they say they still want it; never ask them for a code.", id))
 		case !still:
 			return windowStopped(s, "refused", "CONFIRM_UNAVAILABLE", "the phone that confirmed is no longer the linked phone, or its user may no longer confirm changes", phoneMissingStep())
 		}
@@ -420,7 +420,7 @@ func (a *phoneAsking) finish() (env verbEnvelope, exit int, asked bool) {
 		return windowStopped(s, "refused", "CONFIRM_UNAVAILABLE", why, next)
 	}
 	return windowStopped(s, "cancelled", "CONFIRM_CANCELLED", "the phone confirmation got no answer in time",
-		fmt.Sprintf("Tell the user nothing changed: “%s” was not tapped in time. Next time: %s%s Run ha-nova apply --plan %s again (a new notification goes to their phone) only after they say they still want it; never ask them for a code. %s They can also make this change in Home Assistant itself.", a.ask.button, a.tapLine("en"), a.watchLine(), id, a.nothingLine()))
+		fmt.Sprintf("Tell the user nothing changed: “%s” was not tapped in time. Next time: %s%s Run ha-nova apply --plan %s --wait again (a new notification goes to their phone; "+applyWaitBudget+") only after they say they still want it; never ask them for a code. %s They can also make this change in Home Assistant itself.", a.ask.button, a.tapLine("en"), a.watchLine(), id, a.nothingLine()))
 }
 
 // tapLine: how to answer on the phone asked (startPhoneAsk asks only a ready one), in lang.

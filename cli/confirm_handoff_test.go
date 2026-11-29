@@ -141,7 +141,7 @@ func TestConfirmedButNotSentSaysWhatIsKnown(t *testing.T) {
 			}
 			if exit != 1 || env.Error == nil || env.Error.Code != "CONFIRMED_NOT_SENT" || !strings.Contains(env.Error.Message, "nothing was sent") ||
 				!strings.Contains(env.Error.Next, "the user confirmed") || !strings.Contains(env.Error.Next, "Read the target once with ha-nova get --server default to check") ||
-				!strings.Contains(env.Error.Next, "Never apply or call it again on your own") || !strings.Contains(env.Error.Next, "ha-nova apply --plan "+id+" again") ||
+				!strings.Contains(env.Error.Next, "Never apply or call it again on your own") || !strings.Contains(env.Error.Next, "ha-nova apply --plan "+id+" --wait again") ||
 				strings.Contains(env.Error.Next, "retrying is safe") || env.Say != says[c.lang] || len(h.posts()) != 0 || len(h.planFiles()) != 1 {
 				t.Fatalf("exit %d env %+v posts %d plans %v", exit, env, len(h.posts()), h.planFiles())
 			}

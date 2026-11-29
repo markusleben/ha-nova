@@ -288,6 +288,9 @@ func toolResult(name, out, errOut string, exit int, told map[string]bool, forms 
 		if message, _ := errInfo["message"].(string); message != "" {
 			errInfo["message"] = mcpArgs(message)
 		}
+		if next, _ := errInfo["next"].(string); next != "" {
+			errInfo["next"] = chatWaits.Replace(next)
+		}
 	}
 	own, _ := envelope["next_step"].(string)
 	own, batch := strings.CutPrefix(own, batchHint) // in tool terms before every step (plainResult)

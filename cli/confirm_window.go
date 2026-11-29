@@ -221,7 +221,7 @@ func confirmByWindow(paths runtimePaths, opts verbOptions, id string, noSnapshot
 		}
 		return windowStopped(s, "refused", "PLAN_EXPIRED", "plan "+id+" expires before a confirmation window could get an answer", replan)
 	}
-	again := fmt.Sprintf("Tell the user in plain words: the window closed without an answer, nothing changed, and they can ask again. Run ha-nova apply --plan %s again (the window opens again) only after they say they still want it; never ask them for a code. If they saw no window, they can make this change in Home Assistant itself.", id)
+	again := fmt.Sprintf("Tell the user in plain words: the window closed without an answer, nothing changed, and they can ask again. Run ha-nova apply --plan %s --wait again (the window opens again; "+applyWaitBudget+") only after they say they still want it; never ask them for a code. If they saw no window, they can make this change in Home Assistant itself.", id)
 	text, lang := confirmText(fresh, noSnapshot), textLang(plan)
 	if lines, fits := windowFits(lang, text); !fits { // never shown cut
 		s.close()

@@ -58,7 +58,7 @@ func (s *relaySession) gateSendCode(planID string, kept gateKeptAsk) (state, gra
 	}
 	err := s.gateCall(planAsks, gateAskRoute, afterCheck, map[string]any{"ask_id": kept.AskID, "op": "code", "code": code}, &answer)
 	again := "Only if the user types the code again in their next message, run ha-nova apply --confirm <those digits> --plan " + planID + ". Never type or guess a code yourself."
-	anew := "Tell the user nothing changed. Only after they say they still want it, run ha-nova apply --plan " + planID + " again without --confirm: HA NOVA then asks where they can confirm now. Never type a code yourself."
+	anew := "Tell the user nothing changed. Only after they say they still want it, run ha-nova apply --plan " + planID + " --wait again without --confirm (" + applyWaitBudget + "): HA NOVA then asks where they can confirm now. Never type a code yourself."
 	keep := func(code, message, next string) (string, string, error) {
 		if err := gateKeepAsk(s.paths, planID, kept); err != nil {
 			s.gateCancel(kept.AskID) // nothing could join it

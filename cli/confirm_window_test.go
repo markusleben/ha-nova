@@ -33,7 +33,7 @@ func useWindow(t *testing.T, answers ...windowAnswer) *fakeWindow {
 	windowAvailable = func() bool { return true }
 	windowRunner = func(_ context.Context, shown windowText, wait time.Duration) windowAnswer {
 		message := shown.plain()
-		if wait <= 0 || wait > cliWindowWait {
+		if wait <= 0 || wait > applyFullWait() { // apply --wait: the ask's whole life
 			t.Errorf("window wait %v", wait)
 		}
 		if len(w.answers) == 0 { // runs off the test goroutine: Errorf, not Fatalf

@@ -94,7 +94,7 @@ func gateWaiting(planID, lang string, window bool, channels []string) *verbFailu
 	if window {
 		phase = gateWindowPhase(channels)
 	}
-	say, next := relayWaitingSay(lang, phase), fmt.Sprintf("Tell the user `say`. Run ha-nova apply --plan %s --wait again right away (give the command up to 10 minutes, in Claude Code timeout 600000): it waits for the same ask and doesn't ask again, and an OK given meanwhile counts. Never ask for a code.", planID)
+	say, next := relayWaitingSay(lang, phase), fmt.Sprintf("Tell the user `say`. Run ha-nova apply --plan %s --wait again right away ("+applyWaitBudget+"): it waits for the same ask and doesn't ask again, and an OK given meanwhile counts. Never ask for a code.", planID)
 	if slices.Contains(channels, "code") { // the App's chat code (gate_code.go): the person types it back
 		say, next = confirmT(lang, "say.relay_code_waiting"), fmt.Sprintf("Tell the user `say` and end your turn. Only if their next message is exactly the four digits HA NOVA showed, run ha-nova apply --confirm <those digits> --plan %s. Never type, guess, or reuse a code yourself.", planID)
 	}

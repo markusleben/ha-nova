@@ -39,6 +39,9 @@ func runTypedGuidedRelayUpdate(paths runtimePaths, route *relayUpdateRoute, cand
 		}
 		applied := runGuidedVerb(paths, out, applyVerb, args...)
 		switch {
+		case applied.env.Error != nil && applied.env.Error.Code == "CONFIRM_WAITING": // the ask outlived even the full wait: nothing was sent
+			fmt.Fprintf(out, "Nobody confirmed in time. Nothing was installed.\n%s\n", relayUpdateManualPath)
+			return false
 		case applied.exit == verbExitConfirmation && round == 0: // the window couldn't open: its new plan asks on the phone or with a code
 			planned = applied
 			continue
@@ -73,7 +76,7 @@ func askTypedGuidedRelayUpdate(planned guidedVerbResult, in *bufio.Reader, out i
 	const lead = "This update needs your confirmation first, the same way an unlock does:"
 	if plan.Channel != channelChat {
 		fmt.Fprintf(out, "%s\n%s\n", lead, planned.env.Say)
-		return []string{"--plan", plan.ID}, true
+		return []string{"--plan", plan.ID, "--wait"}, true
 	}
 	head, lang, found := sayCodeHead(planned.env.Say, plan.Code)
 	if !found {
@@ -110,8 +113,10 @@ func (r guidedVerbResult) why() string {
 // (the window's or phone's wait) go to progress.
 func runGuidedVerb(paths runtimePaths, progress io.Writer, verb func(*verbCall, runtimePaths, []string) int, args ...string) guidedVerbResult {
 	var envelope callBuffer
+	savedWait, savedLife := windowWait, askFullLife // apply --wait sets them for this verb only
+	defer func() { windowWait, askFullLife = savedWait, savedLife }()
 	now := time.Now()
-	call := &verbCall{out: &envelope, err: progress, start: now, deadline: now.Add(cliCheckBudget), server: activeServerProfile()}
+	call := &verbCall{out: &envelope, err: progress, start: now, deadline: now.Add(cliCheckBudget), server: activeServerProfile(), terminal: true}
 	result := guidedVerbResult{exit: verb(call, paths, args)}
 	_ = json.Unmarshal([]byte(envelope.String()), &result.env) // unreadable: no plan and no error, so nothing goes on
 	return result

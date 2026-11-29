@@ -51,7 +51,7 @@ func confirmedNotSent(failure *verbFailure, plan storedPlan, server string, kept
 	if humanAnswer == "" && humanWhere == "" || chatCall != nil {
 		return
 	}
-	again := "Run ha-nova apply --plan " + plan.ID + " again (it asks them again)."
+	again := "Run ha-nova apply --plan " + plan.ID + " --wait again (it asks them again; " + applyWaitBudget + ")."
 	if !kept {
 		again = replan
 	}
