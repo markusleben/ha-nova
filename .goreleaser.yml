@@ -108,6 +108,7 @@ release:
 
     - **After your OK, HA NOVA checks again which device an update is for.** If it changed since the preview, nothing is installed.
     - **When `ha-nova update` updates the NOVA App, it waits as long as the question on your phone, the window, or the NOVA page stays open.**
+    - **The first call right after the NOVA App restarts no longer stops on a passing read failure.** HA NOVA reads once more when time allows; if that read fails too, the call still stops and says why.
 
     Stable install commands are release-pinned for this tag.
 

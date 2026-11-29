@@ -3,6 +3,7 @@ package main
 import (
 	"slices"
 	"sort"
+	"strings"
 )
 
 // Device-level rules: what acting on one entity reaches through its device.
@@ -202,6 +203,12 @@ const (
 	novaAppUnread = "the registry could not be read to rule out that this step stops the App HA NOVA runs in"
 )
 
+// novaAppUnreadBy: novaAppUnread with the read's cause (readCause), as
+// SERVICE_LIST_UNREAD names it; isNovaAppUnread matches either.
+func novaAppUnreadBy(err error) string { return novaAppUnread + " (" + readCause(err) + ")" }
+
+func isNovaAppUnread(detail string) bool { return strings.HasPrefix(detail, novaAppUnread) }
+
 // switchAsXDomains: what switch_as_x can show a switch as.
 var switchAsXDomains = map[string]bool{"light": true, "fan": true, "cover": true, "lock": true, "siren": true, "valve": true}
 
@@ -227,7 +234,7 @@ func (e *tierEngine) novaAppSwitch(id string) string {
 	case domain != "switch":
 		return ""
 	case e.regFailed:
-		return novaAppUnread
+		return novaAppUnreadBy(e.regErr)
 	case !listed || entry.pl != "hassio":
 		return ""
 	}
@@ -235,8 +242,8 @@ func (e *tierEngine) novaAppSwitch(id string) string {
 		ID          string `json:"id"`
 		Identifiers []any  `json:"identifiers"`
 	}
-	if e.s.wsDecode(map[string]any{"type": "config/device_registry/list"}, &rows, "the device registry") != nil {
-		return novaAppUnread
+	if err := e.s.wsDecode(map[string]any{"type": "config/device_registry/list"}, &rows, "the device registry"); err != nil {
+		return novaAppUnreadBy(err)
 	}
 	for _, row := range rows {
 		switch {
@@ -274,7 +281,7 @@ func (e *tierEngine) switchOff(id, service, via string) {
 	case eff == "switch.turn_off", eff == "switch.toggle", e.reg[id].pl == "switch_as_x":
 		e.latchOwnApp(e.novaAppSwitch(id), id, via)
 	case e.regFailed && switchAsXDomains[domain]:
-		e.latchOwnApp(novaAppUnread, id, via)
+		e.latchOwnApp(novaAppUnreadBy(e.regErr), id, via)
 	}
 }
 
@@ -285,7 +292,7 @@ func (e *tierEngine) everySwitch(service, via string) {
 	domain, _ := splitID(service)
 	if eff := effectiveService(service, "switch"); e.regFailed && (eff == "switch.turn_off" || eff == "switch.toggle" || switchAsXDomains[domain] ||
 		domain == "homeassistant" && eff != "homeassistant.update_entity") {
-		e.latchOwnApp(novaAppUnread, "", via)
+		e.latchOwnApp(novaAppUnreadBy(e.regErr), "", via)
 		return
 	}
 	var ids []string
