@@ -238,7 +238,7 @@ func TestGateTypedPlanAsksTheRelayBeforeItSends(t *testing.T) {
 	env := h.plan("lock.unlock", "lock.front")
 	plan := env.Plan
 	if plan.Channel != channelRelay || plan.Code != "" || !strings.HasSuffix(env.Say, confirmT("en", "say.relay_ask")) ||
-		!strings.Contains(env.NextStep, "apply --plan "+plan.ID+" without --confirm") || !strings.Contains(env.NextStep, channelAsks[channelRelay]) {
+		!strings.Contains(env.NextStep, "apply --plan "+plan.ID+" --wait without --confirm") || !strings.Contains(env.NextStep, channelAsks[channelRelay]) {
 		t.Fatalf("relay plan: %+v say %q next %q", plan, env.Say, env.NextStep)
 	}
 	if !gateSeen(h.paths, activeServerProfile()) {

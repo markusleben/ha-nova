@@ -11,7 +11,8 @@ import (
 )
 
 // An ask the command's wait left open (0.32 spec §6): ha-nova apply waits
-// about 90 seconds, the App's ask lives 3 minutes. When the command's own
+// about 90 seconds (with --wait, as long as the ask), the App's ask lives 3
+// minutes. When the command's own
 // wait ends first, the ask stays open and its id is kept beside the stored
 // plan (<id>.ask), and the next apply --plan of that plan joins it: an OK
 // given meanwhile counts, and nobody is asked twice. The kept id is a hint,
@@ -93,7 +94,7 @@ func gateWaiting(planID, lang string, window bool, channels []string) *verbFailu
 	if window {
 		phase = gateWindowPhase(channels)
 	}
-	say, next := relayWaitingSay(lang, phase), fmt.Sprintf("Tell the user `say`. Run ha-nova apply --plan %s again right away (give the command up to 2 minutes): it waits for the same ask and doesn't ask again, and an OK given meanwhile counts. Never ask for a code.", planID)
+	say, next := relayWaitingSay(lang, phase), fmt.Sprintf("Tell the user `say`. Run ha-nova apply --plan %s --wait again right away (give the command up to 10 minutes, in Claude Code timeout 600000): it waits for the same ask and doesn't ask again, and an OK given meanwhile counts. Never ask for a code.", planID)
 	if slices.Contains(channels, "code") { // the App's chat code (gate_code.go): the person types it back
 		say, next = confirmT(lang, "say.relay_code_waiting"), fmt.Sprintf("Tell the user `say` and end your turn. Only if their next message is exactly the four digits HA NOVA showed, run ha-nova apply --confirm <those digits> --plan %s. Never type, guess, or reuse a code yourself.", planID)
 	}
