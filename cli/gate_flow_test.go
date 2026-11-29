@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -94,5 +97,55 @@ func TestGateRatesADialogWithItsSteps(t *testing.T) {
 	}
 	if check, _ := gateVerdict("core", []byte(`{"method":"POST","path":"/api/repairs/issues/fix","body":{},"steps":"x"}`), closed); check.Verdict != gateRefuse {
 		t.Errorf("malformed steps: %s", check.Verdict)
+	}
+}
+
+func TestGateFlowBindsNeitherOfTwoStartersNorAStepTwice(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	step := []byte(`{"method":"POST","path":"/api/repairs/issues/fix/f1","body":{"ok":"yes"}}`)
+	m := newGateFlowMemory(func() time.Time { return at })
+	m.checked("device:a", "core", []byte(flowStartBytes), gateTyped)
+	m.checked("device:b", "core", []byte(flowStartBytes), gateTyped)
+	m.answered([]byte(flowStartBytes), flowAnswer("f1", "form", "confirm"))
+	if m.covers("device:a", "core", step) || m.covers("device:b", "core", step) {
+		t.Fatal("a start two principals sent binds neither")
+	}
+	m = newGateFlowMemory(func() time.Time { return at })
+	m.checked("device:a", "core", []byte(flowStartBytes), gateTyped)
+	m.answered([]byte(flowStartBytes), flowAnswer("f1", "form", "confirm"))
+	if !m.covers("device:a", "core", step) || m.covers("device:a", "core", step) {
+		t.Fatal("a declared step passes once until its answer comes back")
+	}
+	m.answered(step, flowAnswer("f1", "form", "done"))
+	if !m.covers("device:a", "core", []byte(`{"method":"POST","path":"/api/repairs/issues/fix/f1","body":{}}`)) {
+		t.Fatal("the answer moves the dialog on to its next declared step")
+	}
+	m = newGateFlowMemory(func() time.Time { return at })
+	m.checked("shared", "core", []byte(flowStartBytes), gateTyped)
+	m.answered([]byte(flowStartBytes), flowAnswer("f1", "form", "confirm"))
+	m.answered([]byte(`{"method":"POST","path":"/api/repairs/issues/fix/f1?x=1","body":{"ok":"yes"}}`), flowAnswer("f1", "form", "confirm"))
+	if m.covers("shared", "core", step) {
+		t.Fatal("a request on the flow written another way ends what the worker remembers")
+	}
+	for i := range gateFlowMax + 1 {
+		m.checked("shared", "core", []byte(strings.Replace(flowStartBytes, `"x"`, `"x`+strconv.Itoa(i)+`"`, 1)), gateTyped)
+	}
+	if len(m.starts) > gateFlowMax {
+		t.Fatalf("%d starts remembered", len(m.starts))
+	}
+}
+
+func TestGatePrincipal(t *testing.T) {
+	for raw, want := range map[string]string{
+		`{"kind":"device","device_id":"d1"}`: "device:d1",
+		`{"kind":"shared"}`:                  "shared",
+		`{"kind":"device"}`:                  "",
+		`{"kind":"other"}`:                   "",
+		`null`:                               "",
+		``:                                   "",
+	} {
+		if got := gatePrincipal(json.RawMessage(raw)); got != want {
+			t.Errorf("%s: %q", raw, got)
+		}
 	}
 }

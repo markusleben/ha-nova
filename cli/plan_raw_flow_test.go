@@ -100,3 +100,31 @@ func TestPlanRawDialogNeedsAnAppThatRatesItsSteps(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanRawDialogStopsOnAHeldStepOrAnotherFlow(t *testing.T) {
+	for name, c := range map[string]struct {
+		start, step, cancel func(map[string]any) any
+		code, says          string
+	}{
+		"a held step": {flowForm("set_name", "device_name"), func(map[string]any) any {
+			return fakeRelayStatus{428, "GATE_APPROVAL_REQUIRED", "Only a person may confirm this"}
+		}, nil, "FLOW_STEP_HELD", "cancelled the unfinished dialog"},
+		"a cancel that fails": {flowForm("confirm", "device_name"), nil, func(map[string]any) any {
+			return map[string]any{"status": 500, "body": map[string]any{"message": "boom"}}
+		}, "FLOW_DIVERGED", "couldn't cancel"},
+	} {
+		handlers := map[string]func(map[string]any) any{"POST /api/repairs/issues/fix": c.start}
+		if c.step != nil {
+			handlers["POST /api/repairs/issues/fix/f1"] = c.step
+		}
+		if c.cancel != nil {
+			handlers["DELETE /api/repairs/issues/fix/f1"] = c.cancel
+		}
+		paths, _ := rawRelay(t, handlers)
+		_, env := planRaw(t, paths, hmipDialog)
+		exit, env := applyRaw(t, paths, env)
+		if exit == 0 || env.Error == nil || env.Error.Code != c.code || !strings.Contains(env.Error.Message, c.says) {
+			t.Errorf("%s: exit %d %+v", name, exit, env.Error)
+		}
+	}
+}

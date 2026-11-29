@@ -198,20 +198,14 @@ func gateHandler(paths runtimePaths, secret [32]byte) http.Handler {
 		}
 		var out any
 		var err error
-		var principal struct {
-			Kind     string `json:"kind"`
-			DeviceID string `json:"device_id"`
-		}
-		if json.Unmarshal(in.Principal, &principal) != nil || principal.Kind != "device" {
-			principal.DeviceID = "" // a dialog's steps are bound only to a device (gate_flow.go)
-		}
+		principal := gatePrincipal(in.Principal) // a dialog's steps are bound to who started it (gate_flow.go)
 		switch {
-		case r.URL.Path == "/check" && gateFlows.covers(principal.DeviceID, in.Endpoint, in.Body):
+		case r.URL.Path == "/check" && gateFlows.covers(principal, in.Endpoint, in.Body):
 			out = gateCheck{Verdict: gatePass, Kind: "write", Why: "flow_step"}
 		case r.URL.Path == "/check":
 			var check gateCheck
 			if check, err = gateCheckRequest(paths, in.Endpoint, in.Body); err == nil {
-				gateFlows.checked(principal.DeviceID, in.Endpoint, in.Body, check.Verdict)
+				gateFlows.checked(principal, in.Endpoint, in.Body, check.Verdict)
 			}
 			out = check
 		default:

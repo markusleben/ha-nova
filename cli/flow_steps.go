@@ -110,28 +110,23 @@ func (row *rawFlowStepRow) shows(step string, fields []string) bool {
 	return row != nil && step == row.step && slices.Equal(slices.Sorted(slices.Values(fields)), slices.Sorted(slices.Values(row.fields)))
 }
 
-// rawFlowStartTier: a repair flow's start runs its first step, so it is
-// typed (repair_flow) unless a row says what that step does.
-func rawFlowStartTier(target string, body map[string]any) (tierLevel, string, bool) {
-	if target != "/api/repairs/issues/fix" || rawFlowRow(target, body) == nil {
-		return 0, "", false
-	}
-	return tierPreview, "", true
-}
-
-// rawFlowStepsTier: the highest tier of the declared steps, each rated as a
-// POST to its flow's step path, lowered only where its row fits.
-func rawFlowStepsTier(n *rawNamer, payload map[string]any) (tierLevel, string) {
+// rawFlowDialogTier: a dialog's tier from its start's own rating (level,
+// why) and its declared steps, each rated as a POST to the flow's step path.
+// A row lowers a step it fits, and lowers the start's repair_flow rung only
+// when every declared step fits it: a start sent alone stays typed.
+func rawFlowDialogTier(n *rawNamer, payload map[string]any, level tierLevel, why string) (tierLevel, string) {
 	steps, base, present, refusal := rawFlowSteps(payload)
-	if !present {
-		return tierOrdinary, ""
-	}
-	if refusal != nil {
+	switch {
+	case !present:
+		return level, why
+	case refusal != nil:
 		return tierRefused, "steps"
 	}
 	start, _ := payload["body"].(map[string]any)
 	row := rawFlowRow(base, start)
-	level, why := tierOrdinary, ""
+	if row != nil && why == "repair_flow" && !slices.ContainsFunc(steps, func(step rawFlowStep) bool { return !row.fits(step) }) {
+		level, why = row.level, ""
+	}
 	for _, step := range steps {
 		stepLevel, stepWhy := rawRequestTier(n, "core", map[string]any{"method": http.MethodPost, "path": base + "/" + rawFlowStepPlaceholder, "body": step.Body})
 		if row.fits(step) {

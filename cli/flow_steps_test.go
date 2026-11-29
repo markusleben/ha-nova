@@ -25,7 +25,7 @@ func TestFlowStepsTierByWhatTheyDo(t *testing.T) {
 		want          tierLevel
 	}{
 		{"inbox device named: preview", `{` + hmipStart + `,"steps":[{"step_id":"set_name","body":{"device_name":"Bad Heizung"}}]}`, tierPreview},
-		{"inbox start alone: preview", `{` + hmipStart + `}`, tierPreview},
+		{"inbox start alone stays typed", `{` + hmipStart + `}`, tierTyped},
 		{"a field the row doesn't list", `{` + hmipStart + `,"steps":[{"step_id":"set_name","body":{"device_name":"Bad","remove":"true"}}]}`, tierTyped},
 		{"a non-text value", `{` + hmipStart + `,"steps":[{"step_id":"set_name","body":{"device_name":1}}]}`, tierTyped},
 		{"an empty body", `{` + hmipStart + `,"steps":[{"step_id":"set_name","body":{}}]}`, tierTyped},
