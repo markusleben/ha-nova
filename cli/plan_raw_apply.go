@@ -168,6 +168,19 @@ func executeRaw(paths runtimePaths, s *relaySession, env *verbEnvelope, items []
 			}
 			return err
 		}
+		if steps, base, _, _ := rawFlowSteps(payload); item.Endpoint == "core" && len(steps) > 0 {
+			last, stopped, why := runFlowSteps(paths, s, base, payload, steps, data)
+			if data = last; stopped != "" {
+				err := stop(i, stopped, why)
+				switch stopped {
+				case "diverged":
+					env.Error.Code, env.Error.Next = "FLOW_DIVERGED", "Tell the user the dialog in Home Assistant didn't show what they confirmed, so nothing more was sent (the message says what it showed and whether the dialog was cancelled). Plan it again only if they still want it: the new plan shows the dialog as it is now and asks again."
+				case "held":
+					env.Error.Code, env.Error.Next = "FLOW_STEP_HELD", "Tell the user the dialog stopped before its next step because the NOVA App wanted a new confirmation (the message says whether the dialog was cancelled). Plan it again only if they still want it: the new plan asks once for the whole dialog."
+				}
+				return err
+			}
+		}
 		out := add(i, "done", "")
 		out.Response = rawResponse(item.Endpoint, data)
 		if target, _ := payload["path"].(string); item.Endpoint == "core" {

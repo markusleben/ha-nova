@@ -153,6 +153,7 @@ describe("runtime bootstrap", () => {
         snapshots: { files: 0, bytes: 0 },
         gate: 1,
         ws_batch: 1,
+        flows: 1,
       },
     });
 

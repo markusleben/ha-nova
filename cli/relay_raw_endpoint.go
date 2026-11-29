@@ -55,6 +55,9 @@ func guardRawRequestIn(s *relaySession, endpoint string, body []byte) (send []by
 // save keeps its members (relaySceneKept).
 func relayRawChecks(paths runtimePaths, opts verbOptions, endpoint string, body []byte) (refusal, err error) {
 	payload, _ := decodeObject(body)
+	if _, steps := payload["steps"]; endpoint == "core" && steps {
+		return rawRefusal("steps", "a dialog with its steps runs only from a plan: put the start with its steps in ha-nova plan raw, then ha-nova apply"), nil
+	}
 	message, _ := payload["message"].(map[string]any) // a collect_events envelope
 	if endpoint == "ws" && (payload["type"] == "todo/item/move" || message["type"] == "todo/item/move") {
 		return rawRefusal("todo/item/move", "a reorder can start automations that listen to the list (a shopping list fires shopping_list_updated), and only a plan checks them: "+

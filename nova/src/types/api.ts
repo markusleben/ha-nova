@@ -4,6 +4,9 @@ export interface CoreProxyRequest {
   method: CoreProxyMethod;
   path: string;
   body?: unknown;
+  // A flow start's declared steps: rated by the safety check with the start,
+  // never forwarded (docs/work/2026-11-29-fewer-asks-0.37-spec.md §2).
+  steps?: unknown[];
 }
 
 export interface CoreProxyResponse {

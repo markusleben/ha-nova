@@ -198,10 +198,20 @@ func gateHandler(paths runtimePaths, secret [32]byte) http.Handler {
 		}
 		var out any
 		var err error
-		if r.URL.Path == "/check" {
-			out, err = gateCheckRequest(paths, in.Endpoint, in.Body)
-		} else {
-			out, err = gateRedact(paths, in.Endpoint, in.Request, in.Response)
+		principal := gatePrincipal(in.Principal) // a dialog's steps are bound to who started it (gate_flow.go)
+		switch {
+		case r.URL.Path == "/check" && gateFlows.covers(principal, in.Endpoint, in.Body):
+			out = gateCheck{Verdict: gatePass, Kind: "write", Why: "flow_step"}
+		case r.URL.Path == "/check":
+			var check gateCheck
+			if check, err = gateCheckRequest(paths, in.Endpoint, in.Body); err == nil {
+				gateFlows.checked(principal, in.Endpoint, in.Body, check.Verdict)
+			}
+			out = check
+		default:
+			if out, err = gateRedact(paths, in.Endpoint, in.Request, in.Response); err == nil && in.Endpoint == "core" {
+				gateFlows.answered(in.Request, in.Response)
+			}
 		}
 		if err != nil { // the Relay answers 503 (nothing forwarded) or 502 (the answer withheld)
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
