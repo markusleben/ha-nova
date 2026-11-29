@@ -110,6 +110,11 @@ var rawSceneConfigPath = regexp.MustCompile(`^/api/config/scene/config/[A-Za-z0-
 // item's own typed flag only ever raises it.
 func rawItemTier(n *rawNamer, item rawRequest, payload map[string]any) (tierLevel, string) {
 	level, why := rawRequestTier(n, item.Endpoint, payload)
+	if item.Endpoint == "core" { // a dialog's declared steps (flow_steps.go)
+		if steps, stepsWhy := rawFlowStepsTier(n, payload); steps > level {
+			level, why = steps, stepsWhy
+		}
+	}
 	if item.Endpoint == "supervisor" {
 		level, why = rawSupervisorTier(payload)
 	}
@@ -197,6 +202,7 @@ func rawRequestTier(n *rawNamer, endpoint string, payload map[string]any) (tierL
 		step, _ := relayCorePath(target)                                                                                         // as Home Assistant gets it: a GET may be %-escaped
 		submits := payload["method"] == http.MethodPost || payload["method"] == http.MethodGet && flowStepPath.MatchString(step) // a GET re-runs the step (async_configure): rated as its POST
 		switch {
+		case payload["method"] == http.MethodPost && rawFlowRow(step, body) != nil: // a reviewed start whose first step only shows a form (flow_steps.go)
 		case submits && rawRepairFlowPath.MatchString(step): // what a fix does is the integration's: its start runs the first step
 			return tierTyped, "repair_flow"
 		case submits && rawSubentryStepPath.MatchString(step) || payload["method"] == http.MethodPost && target == "/api/config/config_entries/subentries/flow" && reconfigures:

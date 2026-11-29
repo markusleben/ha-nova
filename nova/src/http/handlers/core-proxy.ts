@@ -9,16 +9,22 @@ export interface CoreProxyHandlerOptions {
 }
 
 // The safety check rates the parsed, normalized request, and then exactly that
-// request is forwarded (nova/src/http/gate.ts).
+// request is forwarded (nova/src/http/gate.ts). A flow start's `steps` stay in
+// what is rated, so one approval covers the dialog; Home Assistant never gets
+// them (createCoreForwarder).
 export function parseCoreRequest(body: unknown): CoreProxyRequest {
   const request = parseCoreRequestBody(body);
-  return { method: request.method, path: normalizeCorePath(request.path), body: request.body };
+  const steps = (body as { steps?: unknown }).steps;
+  if (steps !== undefined && !Array.isArray(steps)) {
+    throw validationError();
+  }
+  return { method: request.method, path: normalizeCorePath(request.path), body: request.body, ...(steps !== undefined ? { steps } : {}) };
 }
 
 export function createCoreForwarder(options: CoreProxyHandlerOptions): (request: CoreProxyRequest) => Promise<CoreProxyResponse> {
   return async (request) => {
     try {
-      return await options.coreClient.request(request);
+      return await options.coreClient.request({ method: request.method, path: request.path, body: request.body });
     } catch (error) {
       if (error instanceof HaRestClientError) {
         throw new HttpError(502, error.code, error.message);

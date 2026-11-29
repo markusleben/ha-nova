@@ -41,6 +41,7 @@ export interface HealthPayload {
   ws_batch?: 1; // POST /ws takes a batch of reads (docs/work/2026-11-20-ws-batch-reads-spec.md)
   window?: 1;
   code?: 1;
+  flows?: 1; // the safety check rates a flow start with its declared steps (docs/work/2026-11-29-fewer-asks-0.37-spec.md §2)
 }
 
 export function createHealthHandler(
@@ -88,7 +89,7 @@ export async function readHealthPayload(
     ...(options.relayInstanceId !== undefined
       ? { relay_instance_id: options.relayInstanceId }
       : {}),
-    ...(options.gate === true ? { gate: 1 as const, ws_batch: 1 as const } : {}),
+    ...(options.gate === true ? { gate: 1 as const, ws_batch: 1 as const, flows: 1 as const } : {}),
     ...(options.window === true ? { window: 1 as const } : {}),
     ...(options.code === true ? { code: 1 as const } : {}),
   };

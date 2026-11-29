@@ -199,6 +199,10 @@ declares no deletion flag, and the gate can't tell a flow id's issue). The by-id
 advance/finish a flow, so it is plan-only too. DELETE the by-id path cancels
 an unfinished agent-owned flow at preview tier. Unknown outcomes are reconciled
 against the issue and actual affected resources, never retried blindly.
+A flow start in a raw plan may declare the forms it fills in (`steps`), so one
+confirmation covers the dialog; a reviewed table in `cli/flow_steps.go` lowers
+known steps, and a dialog that shows another form is cancelled
+(`FLOW_DIVERGED`). Spec: `docs/work/2026-11-29-fewer-asks-0.37-spec.md` §1–§2.
 
 ## Filesystem (via the Relay's opt-in `/files` endpoint)
 

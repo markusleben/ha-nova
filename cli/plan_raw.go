@@ -137,8 +137,8 @@ func validateRawRequests(items []rawRequest) error {
 			method, _ := payload["method"].(string)
 			target, _ := payload["path"].(string)
 			for key := range payload {
-				if key != "method" && key != "path" && key != "body" {
-					return fmt.Errorf("item %d: a core payload holds method, path, and body only, not %q", i+1, key)
+				if key != "method" && key != "path" && key != "body" && key != "steps" {
+					return fmt.Errorf("item %d: a core payload holds method, path, body, and a flow start's steps only, not %q", i+1, key)
 				}
 			}
 			if method != http.MethodGet && method != http.MethodPost && method != http.MethodDelete || !strings.HasPrefix(target, "/api/") || !plainRelayPath(target) {
@@ -166,6 +166,15 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 	}
 	if len(items) > 1 && slices.ContainsFunc(items, func(item rawRequest) bool { return rawAccessTarget(item.Endpoint, item.Payload).warning != "" }) {
 		return nil, storedPlan{}, refusedWith("PLAN_INVALID", "the Marketplace warning is accepted in a plan of its own; nothing was planned or sent", "Plan the acceptance alone, apply it, then plan the rest.")
+	}
+	if slices.ContainsFunc(items, func(item rawRequest) bool {
+		payload, _ := decodeObject(item.Payload)
+		_, steps := payload["steps"]
+		return item.Endpoint == "core" && steps
+	}) {
+		if err := s.gateCarriesSteps(); err != nil {
+			return nil, storedPlan{}, err
+		}
 	}
 	e := newTierEngine(s)
 	n := newRawNamer(s, e)
@@ -252,6 +261,11 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 			line = n.deviceDelete(lang, payload["device_id"])
 		default:
 			verb, object := rawItemLine(n, lang, item.Endpoint, payload)
+			if steps, _, _, _ := rawFlowSteps(payload); item.Endpoint == "core" { // a dialog's declared steps: what each fills in
+				for _, step := range steps {
+					object = withFields(lang, object, flowFields(lang, step.Body))
+				}
+			}
 			line.goal = actionGoal{raw: verb, names: rawNames(lang, object, n.listed), all: true}
 		}
 		entry := &result.Items[i]
