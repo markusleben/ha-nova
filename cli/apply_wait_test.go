@@ -36,26 +36,24 @@ func TestApplyWaitWaitsTheAsksLife(t *testing.T) {
 }
 
 // With --wait the ask's wait counts from when the App opened it: a slow
-// preparation or a phone move before it no longer eats into it.
+// preparation or a phone move before it no longer eats into it, within six
+// minutes of the command's start.
 func TestApplyWaitCountsFromWhenTheAskOpened(t *testing.T) {
 	defer func(life bool) { askFullLife = life }(askFullLife)
-	now := time.Unix(1_800_000_000, 0)
-	end := now.Add(time.Minute) // what is left of the command's wait after a move
-	opened := gateOpened{ExpiresAt: now.Add(3 * time.Minute).UnixMilli()}
-	askFullLife = false
-	if got := gateAskEnd(end, opened, now); !got.Equal(end) {
-		t.Fatalf("without --wait: %v", got.Sub(now))
-	}
-	askFullLife = true
+	start := time.Unix(1_800_000_000, 0)
 	for name, c := range map[string]struct {
-		opened gateOpened
+		full   bool
+		opened time.Duration // after the command's start
 		want   time.Duration
 	}{
-		"the ask's own end":       {opened, 3*time.Minute + 5*time.Second},
-		"at most its life":        {gateOpened{ExpiresAt: now.Add(time.Hour).UnixMilli()}, gateAskLife + 5*time.Second},
-		"a kept ask names no end": {gateOpened{}, time.Minute},
+		"without --wait: the command's wait": {false, 2 * time.Minute, 3 * time.Minute},
+		"opened after a move":                {true, 2 * time.Minute, 5*time.Minute + 5*time.Second},
+		"opened late: six minutes at most":   {true, 4 * time.Minute, applyFullWait() + 90*time.Second},
+		"never shorter than the wait":        {true, 0, 3*time.Minute + 5*time.Second},
 	} {
-		if got := gateAskEnd(end, c.opened, now).Sub(now); got != c.want {
+		askFullLife = c.full
+		end := start.Add(3 * time.Minute)
+		if got := gateAskEnd(end, start.Add(c.opened), start).Sub(start); got != c.want {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
 	}
