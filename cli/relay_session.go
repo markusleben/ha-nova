@@ -285,7 +285,7 @@ func (s *relaySession) readAs(endpoint string, payload map[string]any, warm bool
 			case yamlHelpersEndpoint:
 				m.data, m.err = s.yamlHelpers(body)
 			default:
-				m.data, m.err = s.send(endpoint, body)
+				m.data, m.err = s.readOnceMore(endpoint, body, warm)
 			}
 			s.settle(key, m)
 		}
@@ -478,9 +478,9 @@ func (s *relaySession) exchange(parent context.Context, endpoint string, body []
 func sendTransportError(s *relaySession, endpoint string, err error) error {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) && s.transport.Via != relayViaCloud: // no answer in time: same plain say
-		return s.noAnswer(fmt.Sprintf("Relay %s read timed out (%s per request, %s overall); nothing was changed", endpoint, relaySessionRequestTimeout, relaySessionOverallTimeout))
+		return relayReadTimeout{s.noAnswer(fmt.Sprintf("Relay %s read timed out (%s per request, %s overall); nothing was changed", endpoint, relaySessionRequestTimeout, relaySessionOverallTimeout))}
 	case errors.Is(err, context.DeadlineExceeded):
-		return fmt.Errorf("Relay %s read timed out (%s per request, %s overall); nothing was changed", endpoint, relaySessionRequestTimeout, relaySessionOverallTimeout)
+		return relayReadTimeout{fmt.Errorf("Relay %s read timed out (%s per request, %s overall); nothing was changed", endpoint, relaySessionRequestTimeout, relaySessionOverallTimeout)}
 	case s.transport.Via == relayViaCloud:
 		// Cloud round-tripper failures (device rejected, session expired)
 		// carry their own sanitized wording; the local "is the App running"

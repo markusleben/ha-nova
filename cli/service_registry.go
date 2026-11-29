@@ -75,12 +75,15 @@ func readCause(err error) string {
 	var link *url.Error
 	var plain plainCause
 	var unreachable relayUnreachableError
+	var cloud *CloudError
 	switch {
 	case errors.As(err, &call):
 		return fmt.Sprintf("%s (HTTP %d)", call.code, call.status)
+	case errors.As(err, &cloud) && cloud.StatusCode != 0:
+		return fmt.Sprintf("HTTP %d through Home Assistant Link", cloud.StatusCode)
 	case errors.As(err, &plain):
 		return string(plain)
-	case errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &link) && link.Timeout():
+	case errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &link) && link.Timeout() || errors.As(err, &relayReadTimeout{}):
 		return "no answer in time"
 	case errors.As(err, &link) || errors.As(err, &unreachable):
 		return "the Relay could not be reached"

@@ -94,6 +94,7 @@ type tierEngine struct {
 	listeners    *listenerTable
 	full         []fullRegistryRow
 	regFailed    bool                           // the compact registry could not be read
+	regErr       error                          // why (readCause names it in a refusal)
 	devices      *deviceGraph                   // device registry links; nil until read
 	places       map[string]map[string]placeRow // "device"/"area" registry by id; a nil map: unreadable (tier_places.go)
 	groups       []string                       // expanded direct group targets: consumer-scanned, never frozen
@@ -208,7 +209,7 @@ func (e *tierEngine) loadRegistry() {
 	}
 	if err := e.s.wsDecode(map[string]any{"type": "config/entity_registry/list_for_display"}, &compact, "the compact entity registry"); err != nil {
 		e.readFailed("", "", "registry")
-		e.regFailed = true
+		e.regFailed, e.regErr = true, err
 		return
 	}
 	for _, row := range compact.Entities {
