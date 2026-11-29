@@ -23,7 +23,8 @@ const issueOpen = async () => {
       const m = JSON.parse(e.data);
       if (m.type === "auth_required") sock.send(JSON.stringify({ type: "auth", access_token: read("ha-llat") }));
       else if (m.type === "auth_ok") sock.send(JSON.stringify({ id: 1, type: "repairs/list_issues" }));
-      else if (m.type === "result") resolve(m.result?.issues ?? []);
+      else if (m.type === "result" && m.success && Array.isArray(m.result?.issues)) resolve(m.result.issues);
+      else if (m.type === "result") reject(new Error("repairs/list_issues failed: " + JSON.stringify(m.error ?? m.result)));
     };
     sock.onerror = reject;
   });
@@ -34,15 +35,15 @@ const issueOpen = async () => {
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(130));
 let agent = null, cost = 0;
 try {
-  await fixture();
-  if (!(await issueOpen())) throw new Error("no testbed_repair issue: start the bed with TESTBED_REPAIR=1");
-  await resetPushes();
-  await link("ios");
   agent = agentSetup();
   if (!agent) {
     console.log("SKIP  agent-repair: needs claude on PATH and a signed-in ~/.claude-ha-nova-test");
     process.exit(0);
   }
+  await fixture();
+  if (!(await issueOpen())) throw new Error("no testbed_repair issue: start the bed with TESTBED_REPAIR=1");
+  await resetPushes();
+  await link("ios");
   let tapped = 0;
   const [turn] = await Promise.all([
     agentTurn(agent, { path: "shell", prompt: "In Home Assistant there is a repair about a new device waiting in the inbox. Please fix it and name the device „Bad Heizung“.", timeoutMs: 10 * 60_000 }),
@@ -56,9 +57,10 @@ try {
   report("one tap fixes the repair and names the device", tapped === 1 && gone && name === "Bad Heizung" && !appliedWithCode(turn)
     ? [] : [`${tapped} taps, repair ${gone ? "gone" : "open"}, name ${name}`]);
   console.log(`INFO  ${plans.length} plan raw, ${applies.length} apply: ${turn.ran.filter((l) => /^(plan|apply)\b/.test(l)).join(" | ")}`);
+  await new Promise((r) => setTimeout(r, 15_000)); // a second question still on its way to the phone counts too
   await noExtraPushes();
   if (failures()) {
-    turn.calls.forEach((c, i) => { if (c.name === "Bash" && /plan raw|apply/.test(c.text ?? "")) console.log("CALL " + c.text.slice(0, 300) + "\nRESULT " + String(turn.results[i] ?? "").slice(0, 600)); });
+    turn.calls.forEach((c, i) => { if ((c.name === "Bash" && /plan raw|apply/.test(c.text ?? "")) || c.name === "Write") console.log("CALL " + c.text.slice(0, 300) + "\nRESULT " + String(turn.results[i] ?? "").slice(0, 600)); });
     console.log("REPLY " + turn.reply.slice(0, 1500));
   }
 } catch (err) {
