@@ -27,8 +27,11 @@ type verbCall struct {
 	// ha-nova serve's apply job (mcp_serve_relay_ask.go): asking is the
 	// per-call twin of ha-nova mcp's gateApproval, and outside runs a Relay
 	// ask, without mcpVerbLock when unlock. Both nil elsewhere.
-	asking  *atomic.Int32
-	outside func(ask func() (approved bool), unlock bool) error
+	asking *atomic.Int32
+	// ha-nova update's guided install: a person waits at this terminal, so
+	// apply --wait waits the ask's whole life, as on the command line.
+	terminal bool
+	outside  func(ask func() (approved bool), unlock bool) error
 }
 
 // sawRelayVersion keeps the Relay version a trace request answered with.

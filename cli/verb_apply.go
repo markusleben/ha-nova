@@ -110,6 +110,13 @@ type applyRequest struct {
 // that ends a command after 120 s would cut it after the person's OK.
 func applyFullWait() time.Duration { return cliCheckBudget + gateAskLife }
 
+// askFullLife: apply --wait on the command line: the ask's wait counts from
+// when the App opened (or moved) it, not from the command's start.
+var askFullLife bool
+
+// applyWaitBudget: what a next step that runs apply --wait tells the host.
+const applyWaitBudget = "give the command up to 10 minutes, in Claude Code timeout 600000"
+
 func parseApplyArgs(call *verbCall, args []string) (req applyRequest, exit int, ok bool) {
 	req.opts.call = call
 	fs := flag.NewFlagSet("apply", flag.ContinueOnError)
@@ -125,8 +132,8 @@ func parseApplyArgs(call *verbCall, args []string) (req applyRequest, exit int, 
 	if err != nil {
 		return req, verbUsageError(call, "apply", err), false
 	}
-	if req.wait && call == nil { // an MCP or chat call keeps its own wait (mcp_server.go)
-		windowWait = applyFullWait()
+	if req.wait && (call == nil || call.terminal) { // an MCP or chat call keeps its own wait (mcp_server.go)
+		windowWait, askFullLife = applyFullWait(), true
 	}
 	return req, 0, true
 }
@@ -296,7 +303,7 @@ func applyPlan(paths runtimePaths, opts verbOptions, id, code string, noSnapshot
 			return fail(refused("CODE_REQUIRED", "this step needs the four digits of the one-time code HA NOVA showed, typed by the user"))
 		}
 		return fail(refusedWith("CONFIRM_IN_HOME_ASSISTANT", "plan "+id+" is confirmed on the linked phone or in Home Assistant, not with a typed code",
-			"Run ha-nova apply --plan "+id+" again without --confirm: HA NOVA asks the user on their linked phone or in Home Assistant. Never ask the user for a code."))
+			"Run ha-nova apply --plan "+id+" --wait again without --confirm ("+applyWaitBudget+"): HA NOVA asks the user on their linked phone or in Home Assistant. Never ask the user for a code."))
 	}
 	// A typed plan confirmed through the gate asks first, with the requests
 	// of the stored plan its fields still hash to. Its one full recheck runs
@@ -391,10 +398,10 @@ func applyPlan(paths runtimePaths, opts verbOptions, id, code string, noSnapshot
 			}
 			if plan.Channel == channelPhone {
 				return fail(refusedWith("CONFIRM_ON_PHONE", "plan "+id+" is confirmed on the phone linked to HA NOVA, not with a typed code",
-					"Run ha-nova apply --plan "+id+" again without --confirm: it sends the confirmation to their phone. Never ask the user for a code."))
+					"Run ha-nova apply --plan "+id+" --wait again without --confirm ("+applyWaitBudget+"): it sends the confirmation to their phone. Never ask the user for a code."))
 			}
 			return fail(refusedWith("CONFIRM_IN_WINDOW", "plan "+id+" is confirmed in a window on this computer, not with a typed code",
-				"Run ha-nova apply --plan "+id+" again without --confirm: it opens the confirmation window on this computer. Never ask the user for a code."))
+				"Run ha-nova apply --plan "+id+" --wait again without --confirm ("+applyWaitBudget+"): it opens the confirmation window on this computer. Never ask the user for a code."))
 		}
 		switch typed := typedCode(code); {
 		case !fourDigits.MatchString(typed): // nothing, or not four digits: it can never match, so no attempt is used
