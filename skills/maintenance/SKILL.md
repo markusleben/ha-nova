@@ -34,7 +34,7 @@ Read and follow `../ha-nova/session-bootstrap.md`.
 
 ## Relay Contract
 
-`ha-nova call` returns the preview: confirm it once, then apply per its `next_step`.
+`ha-nova call` previews; confirm once, then apply per its `next_step` (a `plan.code`: `ha-nova apply --confirm <code> --plan <id>`).
 
 File-based requests: `ha-nova relay ws --data-file <payload-file>`, or `ha-nova plan raw` where the reference says; `--out <result-file>` for large responses. WS body: `.data`; REST body: `.data.body` (`../ha-nova/relay-api.md` → Standard Envelope).
 Payloads, issue matrix, and gate checklists: `../maintenance/maintenance-reference.md` — read it before any write.
