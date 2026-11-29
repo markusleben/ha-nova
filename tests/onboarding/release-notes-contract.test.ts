@@ -57,17 +57,17 @@ describe("release notes contract", () => {
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).toContain('choose "Allow", not "Always Allow"');
     // 0.37: one confirmation per dialog (#1325, #1329; only the reviewed Homematic(IP) Local row drops to a preview) and an apply that waits the ask's whole life (#1324, #1326, #1328).
-    expect(stableNotes).toContain("**A repair or setup dialog asks for your OK once, not once per form.**");
+    expect(stableNotes).toContain("**The known forms of a repair or setup dialog can share one OK.**");
     expect(stableNotes).toContain("Naming a waiting Homematic(IP) Local device now shows only a preview.");
-    expect(stableNotes).toContain("**A late OK still counts.**");
+    expect(stableNotes).toContain("**A late OK no longer needs a second try.**");
     // A gated App without flows refuses a plan with steps (FLOW_STEPS_NEED_APP_UPDATE), so the skill plans each form alone.
-    expect(stableNotes).toContain("**One confirmation per dialog needs the new NOVA App.**");
-    expect(stableNotes).toContain("**While a change waits for your OK, your AI waits with it, for up to about 3 minutes.**");
+    expect(stableNotes).toContain("**One OK for a dialog's forms needs the new NOVA App.**");
+    expect(stableNotes).toContain("**While a change waits for your OK, your AI on your computer waits with it.**");
     expect(stableNotes).toContain("**Renaming an entity id stops what uses the old id until it is updated.**");
     // Role loss (MAR-170, #1298): computers connected before 0.36 keep access until reconnected, and an App rollback disconnects the new ones.
     expect(stableNotes).toContain("**A computer connected with an administrator's code now works only while that person stays an administrator.**");
     expect(stableNotes).toContain("For a computer connected before 0.36, revoke it on the NOVA page and connect it again.");
-    expect(stableNotes).toContain("**Going back to an older NOVA App disconnects the computers an administrator connected after the update.**");
+    expect(stableNotes).toContain("**Going back to a NOVA App older than 0.13.34 disconnects the computers an administrator connected after the update.**");
     // Empty answers and the listener recheck fail closed (MAR-272, #1299).
     expect(stableNotes).toContain("**Now and then an everyday call asks for your OK.**");
     // The plan hash changed (#1288): a plan made before the update asks for a fresh preview.
@@ -87,8 +87,8 @@ describe("release notes contract", () => {
     expect(stableNotes).toContain("**A listener HA NOVA can't name on the logbook's events no longer makes a call ask.**");
     expect(stableNotes).toContain("**A key kept in a file trusts every program running as you.**");
     // Fixes: update plans bind their device (#1328), the guided App update waits the whole ask (#1328).
-    expect(stableNotes).toContain("**An update you confirm late installs only where it was planned.**");
-    expect(stableNotes).toContain("**When `ha-nova update` updates the NOVA App, it waits as long as your OK is asked for.**");
+    expect(stableNotes).toContain("**After your OK, HA NOVA checks again which device an update is for.**");
+    expect(stableNotes).toContain("**When `ha-nova update` updates the NOVA App, it waits as long as the question on your phone, the window, or the NOVA page stays open.**");
     // Chat apps are named as such; the MCP adapter itself stays unadvertised.
     expect(stableNotes).not.toMatch(/mcp/i);
   });

@@ -79,16 +79,16 @@ release:
     ## New Features
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** It's one Home Assistant sign-in, about a minute (with Home Assistant Link at home, a second one for Link). Run `ha-nova setup` when HA NOVA says so.
-    - **A repair or setup dialog asks for your OK once, not once per form.** Your AI plans the forms it knows as one change. Naming a waiting Homematic(IP) Local device now shows only a preview.
-    - **A late OK still counts.** A change that waits for your OK on the phone, the NOVA page, or in the window now waits as long as the question is open (3 minutes), not about 90 seconds.
+    - **The known forms of a repair or setup dialog can share one OK.** When your AI knows them and you gave every value, it plans them as one change. Naming a waiting Homematic(IP) Local device now shows only a preview.
+    - **A late OK no longer needs a second try.** HA NOVA on your computer now waits as long as the question on the phone, the NOVA page, or in the window stays open.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **One confirmation per dialog needs the new NOVA App.** With an older App, each form of a dialog still asks on its own.
-    - **While a change waits for your OK, your AI waits with it, for up to about 3 minutes.** Answer or cancel the question to go on sooner.
+    - **One OK for a dialog's forms needs the new NOVA App.** With an older App, confirm each form on its own when asked.
+    - **While a change waits for your OK, your AI on your computer waits with it.** Answer or cancel the question to go on sooner.
     - **A computer connected with an administrator's code now works only while that person stays an administrator.** For a computer connected before 0.36, revoke it on the NOVA page and connect it again.
-    - **Going back to an older NOVA App disconnects the computers an administrator connected after the update.** Connect them again; a computer connected on the older App isn't checked until you connect it again on 0.36.
+    - **Going back to a NOVA App older than 0.13.34 disconnects the computers an administrator connected after the update.** Connect them again; one connected on the older App isn't checked until you connect it again on 0.36.
     - **Now and then an everyday call asks for your OK.** When Home Assistant answers a read with nothing, or more listeners for calls appear while HA NOVA plans one, like a dashboard opening, the plan asks.
     - **Renaming an entity id stops what uses the old id until it is updated.** HA NOVA names those automations, scripts, and dashboards first and offers to update them right after: say yes to keep them working.
     - **Some saved plans need a fresh preview after updating.** Plan the change again and review the new preview before you confirm.
@@ -106,8 +106,8 @@ release:
 
     ## Bug Fixes
 
-    - **An update you confirm late installs only where it was planned.** If its update entity belongs to another device by the time you confirm, nothing is installed.
-    - **When `ha-nova update` updates the NOVA App, it waits as long as your OK is asked for.** If nobody answers, it says "Nobody confirmed in time".
+    - **After your OK, HA NOVA checks again which device an update is for.** If it changed since the preview, nothing is installed.
+    - **When `ha-nova update` updates the NOVA App, it waits as long as the question on your phone, the window, or the NOVA page stays open.**
 
     Stable install commands are release-pinned for this tag.
 
