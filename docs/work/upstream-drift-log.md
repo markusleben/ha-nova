@@ -222,3 +222,113 @@ standing recheck stay here.
 - Next screen: on the `2026.12.0` beta (due this week) or before the next
   release cycle, whichever comes first. Watch Supervisor 2026.12 for the
   smaller App capability set and the multicast plugin's removal.
+
+## 2026-11-29 — pre-release screen (v0.37.0 cycle): HA 2026.12.0 beta + developer blog after 2026-11-19 + HACS + Supervisor
+
+- Window screened: Core releases after `2026.11.3` (three betas:
+  `2026.12.0b0` of 2026-11-25, `b1` and `b2` of 2026-11-26; no newer
+  tag, the beta channel lists Core `2026.12.0b2` and Supervisor
+  `2026.11.1`); contributors.home-assistant.io/blog after 2026-11-19
+  (five posts, 2026-11-24 and 2026-11-25); HACS releases after `2.0.5`
+  (none); Supervisor releases after `2026.11.0` (one: `2026.11.1` of
+  2026-11-25).
+- One hit, fails closed, no break for administrators: Core `2026.12.0b2`
+  makes `supervisor/api` administrator-only for every endpoint
+  (`hassio/websocket_api.py` drops `WS_NO_ADMIN_ENDPOINTS` and adds
+  `@require_admin`). The App-info read (`/addons/<slug>/info`) and the
+  ingress session (`/ingress/session`) that `cli/cloud_ha_api.go`
+  (`NOVAAppInfo`, `CreateIngressSession`) send during Home Assistant
+  sign-in pairing and `cli/cloud_session.go` were the two the old list
+  allowed a non-administrator. An administrator signs in as before; a
+  non-administrator is now refused by Home Assistant at the first call
+  instead of by the relay's own ownership check, so that sign-in ends
+  with the App-missing message rather than the friendlier refusal. Nothing
+  opens: the NOVA page stays `panel_admin: true` and the relay still
+  re-reads the role. The comments in `cli/cloud_ha_api.go` and the
+  `WS_NO_ADMIN_ENDPOINTS` row of
+  `docs/work/2026-10-16-ha-sign-in-pairing-spec.md` go stale on stable
+  2026.12; the CLI's `supervisor/api` calls in `cli/ha_supervisor_app.go`
+  are administrator calls already. Follow-up for the train after 0.37, if
+  stable keeps the change.
+- Everything else in the compare `2026.11.3...2026.12.0b2` (components
+  `websocket_api`, `config`, `api`, `auth`, `automation`, `script`,
+  `repairs`, `backup`, `hassio`, `frontend`, `lovelace`,
+  `homeassistant`, `energy`, `recorder`, `logbook`, `history`,
+  `search`; `core.py`, `data_entry_flow.py`, `helpers/service.py`)
+  leaves the pinned shapes alone:
+  - Repairs: the fix flow is unchanged. `POST /api/repairs/issues/fix`
+    still takes `{handler, issue_id}` and puts `issue_id` in the flow
+    context; the new deprecation (`issue_id` passed in `data`, removal
+    2027.12) is for integrations that start a flow themselves.
+    `repairs/list_issues`, `repairs/ignore_issue`, and
+    `repairs/get_issue_data` keep their fields; the manager moved to a
+    typed `hass.data` key (internal only).
+    Pinned in `skills/health/SKILL.md:181-185` and
+    `skills/ha-nova/live-schema-preflight.md:45`.
+  - `data_entry_flow.py`: flow ids now come from `secure_uuid_hex`,
+    a failed first step drops the flow, and a step result type that is not
+    a `FlowResultType` raises. The flow REST shapes (config, options,
+    subentries, repairs) and their step/`flow_id` fields are unchanged
+    (`skills/integration-setup/SKILL.md:31-33`,
+    `skills/ha-nova/relay-api.md:329-397`).
+  - Config reads: `config/entity_registry/list_for_display` gains optional
+    `entity_ids` and include/exclude filters (additive; the unfiltered
+    reply is the same,
+    `skills/ha-nova/relay-api.md:174-179`). `get_automatic_entity_ids`
+    gains optional `overrides`; `config/device_registry/update` and
+    `config/auth/update` now answer a bad value with a WS error instead
+    of an internal error; `config/auth/list` is unchanged
+    (`skills/admin/SKILL.md:42`); `config/core/update` keeps its
+    fields (schema moved to a shared constant,
+    `skills/admin/SKILL.md:45`).
+  - Automation and script config: the REST `POST` error body for
+    `/api/config/automation/config/<id>` and
+    `/api/config/script/config/<id>` keeps `message` and gains an
+    `errors` list; the WS `validate_config` reply gains `errors` beside
+    `valid` and `error`. Both additive; neither command is pinned in
+    `skills/**/*.md` or `cli/*.go`.
+  - Service calls: `/api/services`, `/api/states`, and WS `call_service`
+    keep their shapes; only the error log line now names the target, and
+    the error text for a bad data template changed to a translated
+    message (the text, not a field).
+  - New and removed: WS `subscribe_bootstrap_progress` is new; no WS
+    command or REST route was removed or renamed. The OAuth
+    protected-resource metadata route also answers sub-paths (the Link
+    OAuth flow sends the same requests).
+  - Core `hassio` (not WS `supervisor/api`): `/api/hassio/*` proxying
+    moved onto a shared connection object; paths and auth are unchanged.
+  - Recorder, history, logbook, energy, lovelace, search, backup,
+    frontend: the history stream is rebuilt internally with the same
+    event shape; the recorder gains services and `database_usage`;
+    `energy/save_prefs` accepts `device_consumption_gas`; the Lovelace
+    `mode` option is removed from YAML (storage is the only mode, as
+    HA NOVA's dashboard skill assumes). None is a pinned shape.
+- Developer blog after 2026-11-19, none touching a pinned shape: cover
+  tilt properties, frontend list components removed, Marketplace README
+  sections and ZIP dashboard cards (the `marketplace_*` reads and
+  `marketplace_remove` keep their shapes in the beta), the vacuum
+  segments repair issue, and device info as a mapping (deprecated, removal
+  2027.12; integrations only).
+- Supervisor `2026.11.1`: per-App Unix sockets, a log entry for Apps that
+  call the Supervisor API over TCP, an `stopping` App state and operation
+  status in App WS events, and a CalVer month without a leading zero. No
+  endpoint HA NOVA calls changes. Watch the TCP report: the NOVA App
+  reaches the Supervisor API over TCP today.
+- HACS: no release after `2.0.5`.
+- The 0.37 train adds no upstream WS command or REST route. The repair
+  and setup dialogs rely on the existing `/api/repairs/issues/fix`,
+  `/api/config/config_entries/{flow,options/flow,subentries/flow}`
+  shapes, all unchanged in `2026.12.0b2`.
+- Source checked: [Core releases (API listing)](https://api.github.com/repos/home-assistant/core/releases?per_page=6),
+  the [2026.11.3...2026.12.0b2 compare](https://github.com/home-assistant/core/compare/2026.11.3...2026.12.0b2),
+  [contributors blog](https://contributors.home-assistant.io/blog/),
+  [HACS releases](https://github.com/hacs/integration/releases),
+  [Supervisor releases](https://github.com/home-assistant/supervisor/releases) and
+  the [beta channel](https://version.home-assistant.io/beta.json);
+  Core `2026.12.0b2` [hassio/websocket_api.py](https://github.com/home-assistant/core/blob/2026.12.0b2/homeassistant/components/hassio/websocket_api.py),
+  [repairs/websocket_api.py](https://github.com/home-assistant/core/blob/2026.12.0b2/homeassistant/components/repairs/websocket_api.py),
+  [data_entry_flow.py](https://github.com/home-assistant/core/blob/2026.12.0b2/homeassistant/data_entry_flow.py)
+  and [config/entity_registry.py](https://github.com/home-assistant/core/blob/2026.12.0b2/homeassistant/components/config/entity_registry.py).
+- Next screen: on `2026.12.0` stable (due about 2026-12-02/03) before
+  the test bed pin moves, or before the next release cycle, whichever
+  comes first. Re-check that `supervisor/api` stays administrator-only.
