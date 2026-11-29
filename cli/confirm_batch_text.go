@@ -187,7 +187,7 @@ func batchNextStep(step string, plan storedPlan) string {
 	if step == "" {
 		step = fmt.Sprintf("Show `say`. Only after a reply that is only that code, run ha-nova apply --confirm <the user's text> --plan %s.", plan.ID)
 	}
-	return strings.Replace(step, " (give the command up to 2 minutes)", "", 1) + " Give that apply up to 10 minutes: it checks each one again, sends it, and checks it after, in turn."
+	return strings.Replace(step, " (give the command up to 10 minutes, in Claude Code timeout 600000; it waits as long as the ask stays open)", "", 1) + " Give that apply up to 10 minutes: it checks each one again, sends it, and checks it after, in turn."
 }
 
 // batchPhoneGoal: the phone's question, one goal with the count (no
