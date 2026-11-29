@@ -111,7 +111,7 @@ function stopGroup(child) {
   try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
 }
 const freePort = () => new Promise((done) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => done(port)); }); });
-const cli = (args, log) => run("bash", [join(TESTBED, "cli.sh"), ...args], { log, timeoutMs: 3 * 60_000, env: { ...process.env, TESTBED_CLI_BIN: join(WORK, "bin/ha-nova"), TESTBED_CLI_HOME: join(STATE, "rc-home") } });
+const cli = (args, log, timeoutMs = 3 * 60_000) => run("bash", [join(TESTBED, "cli.sh"), ...args], { log, timeoutMs, env: { ...process.env, TESTBED_CLI_BIN: join(WORK, "bin/ha-nova"), TESTBED_CLI_HOME: join(STATE, "rc-home") } });
 // The CLI prints its envelope as one JSON line; stderr lines may surround it.
 const json = (text) => { try { return JSON.parse(text.split("\n").find((l) => l.startsWith("{")) ?? "{}"); } catch { return {}; } };
 
@@ -234,7 +234,7 @@ async function late() {
   const waiting = json((await cli(["plan", "call", "lock.unlock", "lock.front_door"], join(WORK, "wait-plan.json"))).out);
   await resetPushes();
   const w = Date.now();
-  const held = cli(["apply", "--plan", waiting.plan?.id ?? "", "--wait"], join(WORK, "wait-apply.json"));
+  const held = cli(["apply", "--plan", waiting.plan?.id ?? "", "--wait"], join(WORK, "wait-apply.json"), 10 * 60_000); // the host budget the next_step names
   const waited = await approve(180_000, WAIT_LATE_MS).then(() => true, () => false);
   const done = json((await held).out);
   row("i", `apply --wait: tapped ${WAIT_LATE_MS / 1000} s after the question, one apply applies`, waited && done.status === "verified" ? "PASS" : "FAIL",
@@ -424,7 +424,7 @@ async function slowApply(name, service, entity) {
   t = Date.now();
   const gated = plan.plan?.channel === "relay"; // no code: the Relay asks the linked phone
   if (gated) await resetPushes();
-  const applying = gated || plan.plan?.code ? cli(["apply", "--plan", plan.plan.id, ...(gated ? [] : ["--confirm", plan.plan.code])], join(WORK, `slow-${name}-apply.json`)) : null;
+  const applying = gated || plan.plan?.code ? cli(["apply", "--plan", plan.plan.id, ...(gated ? ["--wait"] : ["--confirm", plan.plan.code])], join(WORK, `slow-${name}-apply.json`), 10 * 60_000) : null;
   const tapped = gated && applying ? await approve(180_000).then(() => true, () => false) : true;
   const applied = applying ? json((await applying).out) : {};
   return { plan, how: gated ? "tap" : "code", applied, phoneOk: phoneFailures() === phoneBefore,
