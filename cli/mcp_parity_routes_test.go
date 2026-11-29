@@ -25,7 +25,7 @@ var mcpParityExempt = map[string]string{
 var mcpParityRoutes = map[string]string{
 	"apply": "ha_apply", "apply --plan": "ha_apply plan_id", "apply --confirm": "ha_apply confirm_code", "apply --no-snapshot": "ha_apply no_snapshot",
 	"apply --wait": "chat calls keep their own wait: a re-call joins the still-open ask",
-	"call": "ha_call service", "call --match": "ha_call match", "call --area": "ha_call area", "call --device": "ha_call device",
+	"call":         "ha_call service", "call --match": "ha_call match", "call --area": "ha_call area", "call --device": "ha_call device",
 	"call --set": "ha_call data", "call --data-file": "ha_call data", "call --response": "ha_call response", "call --skill": "ha_call skill",
 	"diff": "ha_read endpoint=diff", "diff --before": "ha_read before", "diff --after": "ha_read after", "diff --out": "ha_read endpoint=diff",
 	"find": "ha_find phrase", "find --domain": "ha_find domain", "find --area": "ha_find area", "find --state": "ha_find state",
@@ -33,7 +33,7 @@ var mcpParityRoutes = map[string]string{
 	"get": "ha_get entity_id", "get --config": "ha_get config", "get --related": "ha_get related", "get --references": "ha_get references",
 	"get --dashboard": "ha_get dashboard", "get --dashboards": "ha_get dashboards",
 	"get --dead-references": "computer only for now: a new ha_get argument changes the tool text, which resets every claude.ai Always allow (TestMCPToolTextStable); bulk-patterns.md says the sweep needs the ha-nova command",
-	"history": "ha_history entity_id", "history --since": "ha_history since", "history --until": "ha_history until", "history --logbook": "ha_history logbook",
+	"history":               "ha_history entity_id", "history --since": "ha_history since", "history --until": "ha_history until", "history --logbook": "ha_history logbook",
 	"map": "ha_map", "map --section": "ha_map section", "map --entity": "ha_map entity", "map --first-look": "ha_map first_look",
 	"map --insights": "ha_map insights", "map --limit": "ha_map limit",
 	"plan": "ha_plan kind", "plan --domain": "ha_plan domain", "plan --id": "ha_plan id",

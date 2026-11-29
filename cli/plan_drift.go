@@ -32,8 +32,12 @@ func basisEntities(e *tierEngine) map[string]any {
 	for _, id := range e.acted {
 		st := e.states[id]
 		entity := map[string]any{"pl": e.reg[id].pl, "device_class": st.attr("device_class")}
-		if domain, _ := splitID(id); featureGated[domain] {
+		domain, _ := splitID(id)
+		if featureGated[domain] {
 			entity["supported_features"] = st.attr("supported_features")
+		}
+		if domain == "update" { // an id handed to another item's update during a long ask is drift
+			entity["device"] = e.reg[id].di
 		}
 		entities[id] = entity
 	}

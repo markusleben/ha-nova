@@ -212,6 +212,9 @@ func (s *relaySession) gateAsk(reqs []gateRequest, held bool, plan *gateConfirm)
 			stop = s.gateCodeShown(plan, opened, reqs)
 			return false
 		}
+		if flag == nil {
+			end = gateAskEnd(end, opened, time.Now())
+		}
 		state, grant = s.gateWait(opened.AskID, false, time.Until(end), plan.offered(s, opened), opened.Channels)
 		if joined && (state == "expired" || state == "unknown") { // the kept ask ended unanswered, or the App forgot it: ask again, as before
 			joined = false
@@ -249,6 +252,16 @@ func (s *relaySession) gateAsk(reqs []gateRequest, held bool, plan *gateConfirm)
 		s.gate.grants[gateKey(r)] = append(s.gate.grants[gateKey(r)], grant)
 	}
 	return nil
+}
+
+// gateAskEnd: when the command stops waiting for an ask it opened: end, its
+// own wait, or with apply --wait the ask's own end, counted from when the App
+// opened it (after its preparation or a phone move), at most its life.
+func gateAskEnd(end time.Time, opened gateOpened, now time.Time) time.Time {
+	if !askFullLife || opened.ExpiresAt <= 0 {
+		return end
+	}
+	return now.Add(min(time.UnixMilli(opened.ExpiresAt).Sub(now), gateAskLife) + 5*time.Second)
 }
 
 // gateOpenFailure: why an open asks nobody; nil: it asks. Every one sent

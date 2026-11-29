@@ -312,6 +312,7 @@ var mcpServerFlag = regexp.MustCompile(`(ha-nova [a-z]+) --server [a-z0-9-]+`)
 // mcpNext rewrites a verb's next for an MCP client: CLI commands and flags
 // become tools and arguments; a named ha-nova:* skill gets its chat route.
 func mcpNext(next string, readOnly bool) string {
+	next = strings.NewReplacer(" --wait", "", " ("+applyWaitBudget+")", "", "; "+applyWaitBudget, "").Replace(next) // a chat call keeps its own wait
 	out := cliCommands.Replace(mcpArgs(mcpServerFlag.ReplaceAllString(next, "$1")))
 	switch {
 	case !strings.Contains(out, "ha-nova:"):
