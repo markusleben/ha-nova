@@ -39,7 +39,7 @@ Each phase is one train with one or two topics. The order is priority, not a sta
 ### Phase 1: Zigbee pairing (ZHA and Zigbee2MQTT)
 
 - **Ask:** "add my new Zigbee bulb and call it Flur Licht in the hallway", "is the network still open?", "close it", "remove the old door sensor".
-- **Writes and tiers:** opening per D1 (recommended: preview, explicit duration, closed early once the device joined); Zigbee2MQTT per D5; closing ordinary; name and room as the adoption spec (calm or preview, typed where a place carry reaches an access consumer); the ids offer as the ids spec; every removal typed, `zha.remove` included (a preview today). A join-triggered automation with a typed action raises the open to typed. The gate learns these stricter rules in the same train (App bump, `min_relay_version` raised), so an older App never rates them at preview. Details: `2026-11-30-radio-pairing-spec.md`.
+- **Writes and tiers:** opening per D1 (recommended: preview, explicit duration, closed early once the device joined); Zigbee2MQTT per D5; closing ordinary; name and room as the adoption spec (calm or preview, typed where a place carry reaches an access consumer); the ids offer as the ids spec; every removal typed (`zha.remove` and its siblings since release/0.38). A join-triggered automation with a typed action raises the open to typed. The gate learns these stricter rules in the same train (App bump, `min_relay_version` raised), so an older App never rates them at preview. Details: `2026-11-30-radio-pairing-spec.md`.
 - **Reliability bar:** bed scenarios on GitHub Actions with a fake ZHA integration and a Zigbee2MQTT bridge responder: open → join → close early → name and room; open → nothing joins → no device and the closing time stated; a device that joins before the first watch read is still found; a joined lock's unlock stays typed; removal held by the gate until the fake phone taps. Agent-driven bed run of the sentence above. Lane check: the rc agent lane gets the pairing row.
 - **Stays out:** groups and bindings, channel and network settings, coordinator firmware.
 
@@ -85,15 +85,17 @@ Scripted scenarios per capability area, run on the test bed on GitHub Actions (s
 - **Agent subset.** One sentence per skill that changed in the train, through the existing headless-agent harness (`scripts/e2e/testbed/agent.mjs`) at each release candidate on the maintainer's machine, next to the existing agent runs. Sentences that must wait for a person run three times and must wait every time. Tokens per sentence are recorded, which turns the claim that on-demand skills cost less context into a number. A hosted run needs a test API key with a spend cap (D6).
 - **Growth.** Every defect found outside the lanes (a real home, a phone test, a user report) adds the scenario that would have caught it, before the next final.
 
-## Decisions for the maintainer
+## Decisions (Markus, 30.11.2026: all option A)
 
-- **D1 Tier for opening a Zigbee network** (pairing spec): A) preview, explicit duration, closed early, raised to typed by a join-triggered typed consumer (recommended); B) preview, typed while the network holds a lock, alarm panel, or access cover; C) typed always.
-- **D2 Default join window:** A) 120 s, up to 254 on request (recommended); B) 254 s.
-- **D3 Z-Wave:** A) SmartStart only, classic inclusion and exclusion in the Home Assistant UI (recommended); B) also classic inclusion after a design that binds the S2 questions to the confirmed request.
-- **D4 Matter:** A) codes for devices already on the network, new Bluetooth devices via the phone app (recommended); B) wait for a Bluetooth route.
-- **D5 Zigbee2MQTT tier:** A) the D1 tier under a strict shape and listener check (recommended); B) keep typed.
-- **D6 Scenario eval:** A) deterministic scenarios on GitHub Actions every release, the agent subset at each release candidate on the maintainer's machine (recommended: no running cost); B) also the agent subset on GitHub Actions with a capped test API key.
-- **D7 Phase order:** A) 1 Zigbee, 2 Matter and Z-Wave SmartStart, 3 radio health, 4 speed, 5 parity bundle, with the eval's first slice landing on `main` before phase 1's final (recommended); B) speed first, then the radios.
+In his words: "Ja, alle Empfehlungen übernehmen."
+
+- **D1 Tier for opening a Zigbee network** (pairing spec): A) preview, explicit duration, closed early, raised to typed by a join-triggered typed consumer (recommended); B) preview, typed while the network holds a lock, alarm panel, or access cover; C) typed always. **Decided: A** (Markus, 30.11.2026).
+- **D2 Default join window:** A) 120 s, up to 254 on request (recommended); B) 254 s. **Decided: A** (Markus, 30.11.2026).
+- **D3 Z-Wave:** A) SmartStart only, classic inclusion and exclusion in the Home Assistant UI (recommended); B) also classic inclusion after a design that binds the S2 questions to the confirmed request. **Decided: A** (Markus, 30.11.2026).
+- **D4 Matter:** A) codes for devices already on the network, new Bluetooth devices via the phone app (recommended); B) wait for a Bluetooth route. **Decided: A** (Markus, 30.11.2026).
+- **D5 Zigbee2MQTT tier:** A) the D1 tier under a strict shape and listener check (recommended); B) keep typed. **Decided: A** (Markus, 30.11.2026).
+- **D6 Scenario eval:** A) deterministic scenarios on GitHub Actions every release, the agent subset at each release candidate on the maintainer's machine (recommended: no running cost); B) also the agent subset on GitHub Actions with a capped test API key. **Decided: A** (Markus, 30.11.2026).
+- **D7 Phase order:** A) 1 Zigbee, 2 Matter and Z-Wave SmartStart, 3 radio health, 4 speed, 5 parity bundle, with the eval's first slice landing on `main` before phase 1's final (recommended); B) speed first, then the radios. **Decided: A** (Markus, 30.11.2026).
 
 ## Known limits
 

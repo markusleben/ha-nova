@@ -27,7 +27,7 @@ Facts that shape the design:
 - A raw plan sends one WS message and never a `collect_events` envelope (`cli/plan_raw.go`), and the subscription commands (`zwave_js/add_node`, `zwave_js/remove_node`) report the device that joined or left only as events on that subscription. So classic Z-Wave inclusion and controller-wide exclusion don't fit the existing contract (see Stays out). SmartStart provisioning is a plain request: the entry stays on the controller until the device joins or is unprovisioned; it is not a timed window.
 - `matter/commission` forwards `network_only` as given; the default is `true`, but HA NOVA must enforce it, not rely on it. A brand-new Matter device that needs Bluetooth goes through the Home Assistant phone app.
 - All of these are admin commands. Below "Manage everything" a chat-app person never reaches them (`cli/mcp_serve_levels.go`), unchanged.
-- Today `ha-nova call zha.permit` already plans as a preview (`classifyTargetless`: an integration's own service never stays ordinary), and `mqtt.publish` is typed (`tier_rules.go`). `zha.remove` also plans as a preview today, although it deletes a device (a sibling fix below).
+- Today `ha-nova call zha.permit` already plans as a preview (`classifyTargetless`: an integration's own service never stays ordinary), and `mqtt.publish` is typed (`tier_rules.go`). `zha.remove` planned as a preview too, although it deletes a device; release/0.38 raises it and its sibling removals to typed.
 
 ## What the user can ask
 
@@ -86,8 +86,8 @@ Matter codes, ZHA install codes and their QR payloads, Z-Wave QR strings and DSK
 ## CLI, skill, App, and Relay split
 
 - **Skills:** `integration-setup` → Add a Device routes radio devices to `pairing.md` (the flows above, device-mode hints, troubleshooting order); `organize` → device delete gains the Zigbee2MQTT and failed-node rows; `fallback` and `mqtt` drop "not in HA NOVA yet" for what ships; `ha-nova/SKILL.md` routes "pair / add a Zigbee, Z-Wave, Matter device". `pairing.md` is registered in the word-budget contract and counted on its route; budgets are ratchets.
-- **CLI:** the close rule for `zha.permit`, `zha.remove` raised to typed with the live access guard (a shipped inconsistency today), the Zigbee2MQTT strict shape (D5), the Matter and Z-Wave types on the raw allowlist with tier rows (`TestPlanRawTierCoversEveryAllowlistedRequest`), the listener check for join events, secret fields, keyed hash, fixed errors, confirmation lines in every `confirm_strings.*.json`. No new verb, no new MCP tool.
-- **App:** both phases need the gate. Phase 1 makes calls stricter (`zha.remove` typed with the live guard, a join-triggered typed consumer raising `zha.permit` and the Zigbee2MQTT open), and an older gate would keep them at preview for a request sent to it directly. So phase 1 ships in a train with the App bump, raises `min_relay_version` to that App, and the skill offers pairing and removal only on it ("update the NOVA App first" otherwise). Phase 2's Matter and Z-Wave types are unknown to an older gate, which refuses them (fails closed).
+- **CLI:** the close rule for `zha.permit` (`zha.remove` and sibling removals are typed since release/0.38), the Zigbee2MQTT strict shape (D5), the Matter and Z-Wave types on the raw allowlist with tier rows (`TestPlanRawTierCoversEveryAllowlistedRequest`), the listener check for join events, secret fields, keyed hash, fixed errors, confirmation lines in every `confirm_strings.*.json`. No new verb, no new MCP tool.
+- **App:** both phases need the gate. Phase 1 makes calls stricter (a join-triggered typed consumer raising `zha.permit` and the Zigbee2MQTT open), and an older gate would keep them at preview for a request sent to it directly. So phase 1 ships in a train with the App bump, raises `min_relay_version` to that App, and the skill offers pairing only on it ("update the NOVA App first" otherwise). Phase 2's Matter and Z-Wave types are unknown to an older gate, which refuses them (fails closed).
 - **Relay:** nothing.
 
 ## Tests and lane checks
@@ -98,13 +98,15 @@ Matter codes, ZHA install codes and their QR payloads, Z-Wave QR strings and DSK
 - **Agent-driven bed run** (local, heavy slot): "add my new Zigbee bulb and call it Flur Licht in the hallway" → one pairing preview, the device joined, named, in its room, the ids offered once. It becomes a row of the rc agent lane.
 - **Real radios** stay a maintainer row on his own hardware (one Zigbee device on his stack, one Matter device shared from a phone app), handed over, never automated. The fakes prove HA NOVA's side only.
 
-## Decisions for the maintainer
+## Decisions (Markus, 30.11.2026: all option A)
 
-- **D1 Tier for opening a Zigbee network.** A) Preview: one yes, explicit duration, closed early once the device joined, raised to typed by a join-triggered typed consumer (recommended: comfort first; the window admits only devices in pairing mode within radio range for a bounded time; it is what the engine already plans for `zha.permit`). B) Preview, but typed while the network holds a lock, alarm panel, or access cover (a device joining an open Zigbee network receives the network key in a way a nearby listener can capture). C) Typed always (the 2026-11-04 wording in #972).
-- **D2 Default window.** A) 120 s, up to 254 on request (recommended, with "ready first"). B) 254 s.
-- **D3 Z-Wave.** A) SmartStart only; classic inclusion and exclusion stay in the Home Assistant UI (recommended: their security questions and results arrive only on a live subscription that a single confirmed request can't bind). B) Also classic inclusion, after a design that binds the S2 questions to the confirmed request and never grants more than the device requested.
-- **D4 Matter.** A) Codes for devices already on the network, new Bluetooth devices through the phone app (recommended). B) Wait for a Bluetooth route.
-- **D5 Zigbee2MQTT tier.** A) The D1 tier under the strict shape and listener check above (recommended: the same comfort as ZHA). B) Keep typed (`mqtt.publish`), which works but asks for a code or a phone tap every time.
+In his words: "Ja, alle Empfehlungen übernehmen."
+
+- **D1 Tier for opening a Zigbee network.** A) Preview: one yes, explicit duration, closed early once the device joined, raised to typed by a join-triggered typed consumer (recommended: comfort first; the window admits only devices in pairing mode within radio range for a bounded time; it is what the engine already plans for `zha.permit`). B) Preview, but typed while the network holds a lock, alarm panel, or access cover (a device joining an open Zigbee network receives the network key in a way a nearby listener can capture). C) Typed always (the 2026-11-04 wording in #972). **Decided: A** (Markus, 30.11.2026).
+- **D2 Default window.** A) 120 s, up to 254 on request (recommended, with "ready first"). B) 254 s. **Decided: A** (Markus, 30.11.2026).
+- **D3 Z-Wave.** A) SmartStart only; classic inclusion and exclusion stay in the Home Assistant UI (recommended: their security questions and results arrive only on a live subscription that a single confirmed request can't bind). B) Also classic inclusion, after a design that binds the S2 questions to the confirmed request and never grants more than the device requested. **Decided: A** (Markus, 30.11.2026).
+- **D4 Matter.** A) Codes for devices already on the network, new Bluetooth devices through the phone app (recommended). B) Wait for a Bluetooth route. **Decided: A** (Markus, 30.11.2026).
+- **D5 Zigbee2MQTT tier.** A) The D1 tier under the strict shape and listener check above (recommended: the same comfort as ZHA). B) Keep typed (`mqtt.publish`), which works but asks for a code or a phone tap every time. **Decided: A** (Markus, 30.11.2026).
 
 ## Stays out
 
