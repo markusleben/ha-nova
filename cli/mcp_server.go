@@ -95,6 +95,7 @@ const (
 	rpcInvalidRequest   = -32600
 	rpcMethodNotFound   = -32601
 	rpcInvalidParams    = -32602
+	rpcInternalError    = -32603
 	rpcUnsupportedProto = -32022
 	rpcLegacyNotFound   = -32002 // resource not found, 2025-11-25 and earlier
 )
@@ -463,7 +464,7 @@ func (srv *mcpServer) reply(id json.RawMessage, result map[string]any, rpcErr *r
 func (srv *mcpServer) write(message map[string]any) {
 	line, err := json.Marshal(message)
 	if err != nil {
-		line, _ = json.Marshal(map[string]any{"jsonrpc": "2.0", "id": message["id"], "error": rpcError{Code: -32603, Message: fmt.Sprint("cannot encode the result: ", err)}})
+		line, _ = json.Marshal(map[string]any{"jsonrpc": "2.0", "id": message["id"], "error": rpcError{Code: rpcInternalError, Message: fmt.Sprint("cannot encode the result: ", err)}})
 	}
 	_, _ = srv.out.Write(append(line, '\n'))
 }

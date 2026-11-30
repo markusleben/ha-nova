@@ -272,14 +272,14 @@ func TestServeToolsMatchStdio(t *testing.T) {
 		t.Fatalf("tools %v", names)
 	}
 	// Stateless eras: an unknown revision header is refused; a 2026-07-28
-	// request without _meta is refused as in stdio.
+	// request without _meta is refused as in stdio, with 400 (mcp_serve_modern.go).
 	headers := s.as(userA)
 	headers["Mcp-Protocol-Version"] = []string{"1999-01-01"}
 	if status, _ := s.raw(http.MethodPost, headers, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); status != http.StatusBadRequest {
 		t.Fatalf("unknown revision: %d", status)
 	}
 	headers["Mcp-Protocol-Version"] = []string{mcpModernVersion}
-	if status, body := s.raw(http.MethodPost, headers, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); status != http.StatusOK || !strings.Contains(body, "missing _meta") {
+	if status, body := s.raw(http.MethodPost, headers, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`); status != http.StatusBadRequest || !strings.Contains(body, "missing _meta") {
 		t.Fatalf("modern without _meta: %d %s", status, body)
 	}
 	// A notification gets 202 and no body.
