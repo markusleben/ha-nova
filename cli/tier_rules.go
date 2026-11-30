@@ -32,6 +32,7 @@ const (
 	reasonCoverClassUnknown    = "COVER_CLASS_UNKNOWN"
 	reasonDisruptive           = "DISRUPTIVE"
 	reasonDestructiveButton    = "DESTRUCTIVE_BUTTON"
+	reasonDeviceRemoval        = "DEVICE_REMOVAL"
 	reasonOwnedService         = "OWNED_SERVICE"
 	reasonOwnedMember          = "OWNED_MEMBER"
 	reasonOwnedTypedMember     = "OWNED_TYPED_MEMBER"
@@ -149,6 +150,15 @@ func hassioOwner(name string) string {
 	return "ha-nova:fallback"
 }
 
+// Integration services that remove, exclude, or unpair a device or node: a
+// delete, typed like every other one (raw */remove, plan delete). Z-Wave and
+// Matter removals are WS commands the raw allowlist refuses; Zigbee2MQTT's
+// is an mqtt.publish.
+var deviceRemovalServices = map[string]bool{
+	"zha.remove": true, "xiaomi_aqara.remove_device": true, "guardian.unpair_sensor": true, "homekit.unpair": true,
+	"insteon.delete_all_link": true, "deconz.remove_orphaned_entries": true, "unifi.remove_clients": true,
+}
+
 var disruptiveServices = map[string]bool{
 	"siren.turn_on": true, "siren.toggle": true,
 	"alarm_control_panel.alarm_trigger": true,
@@ -264,6 +274,8 @@ func classifyAction(service string, data map[string]any, st *entityState) (tierL
 		return tierTyped, reasonReload // no reload is provably side-effect-free in v1
 	case domain == "esphome":
 		return tierTyped, reasonUserService
+	case deviceRemovalServices[service]:
+		return tierTyped, reasonDeviceRemoval
 	case service == "mqtt.publish" || service == "conversation.process" || service == "recorder.purge" || service == "recorder.purge_entities" || domain == "hassio": // each moves a device or irreversibly deletes
 		return tierTyped, reasonOwnedTypedMember
 	case ownerSkill(service) != "" && !ownedOrdinary(service, data, st):

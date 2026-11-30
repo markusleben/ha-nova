@@ -48,6 +48,7 @@ var confirmedActions = []confirmedGroup{
 	{"Deleting and removing", "deletes and removals", []confirmedAction{
 		{reasonConfigDelete, "Delete an automation, script, or dashboard"},
 		{reasonDestructiveButton, "Press a factory-reset or wipe button on a device"},
+		{reasonDeviceRemoval, "Remove or unpair a device"},
 		{confirmedRawPrefix + "delete", "Delete a helper, scene, area, label, or other item, or clear statistics"},
 		{confirmedRawPrefix + "energy_emptied", "Empty a list of the Energy dashboard or drop several of its entries"},
 		{confirmedRawPrefix + "backup_retention", "Keep fewer automatic backups, so older ones are deleted"},

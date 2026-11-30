@@ -564,6 +564,7 @@
   "reason.owned_also": "This also {action}, which HA NOVA can't check",
   "reason.owned_effect": "This also {effect}",
   "reason.config_delete": "This removes it from Home Assistant",
+  "reason.device_removal": "This removes a device or its pairing; getting it back means pairing it again",
   "reason.many": "This acts on {count} devices at once",
   "reason.picked_area": "HA NOVA picked it from the area you named",
   "reason.picked_device": "HA NOVA picked it from the device you named",

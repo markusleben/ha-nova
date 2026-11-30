@@ -296,6 +296,47 @@ func TestPlanCallTierGoldenCases(t *testing.T) {
 	runTierCases(t, cases)
 }
 
+// Removing or unpairing a device through an integration's own service is a
+// delete: typed, targetless, on a device, or stored in a script. Opening the
+// network to pair (zha.permit) keeps the integration-service preview.
+func TestDeviceRemovalServicesAreTyped(t *testing.T) {
+	removals := map[string][]string{
+		"zha.remove":                     {"--set", "ieee=00:0d:6f:00:0a:90:69:e7"},
+		"xiaomi_aqara.remove_device":     {"--set", "gw_mac=34ce00880088"},
+		"guardian.unpair_sensor":         {"--set", "uid=AB12CD34"},
+		"homekit.unpair":                 nil,
+		"insteon.delete_all_link":        {"--set", "group=1"},
+		"deconz.remove_orphaned_entries": nil,
+		"unifi.remove_clients":           nil,
+	}
+	if len(removals) != len(deviceRemovalServices) {
+		t.Fatalf("%d removal services tested, %d listed", len(removals), len(deviceRemovalServices))
+	}
+	var cases []tierCase
+	for service, data := range removals {
+		cases = append(cases, tierCase{name: service, args: append([]string{service}, data...), exit: 3, tier: "typed",
+			reasons: []string{reasonDeviceRemoval}, absent: []string{reasonIntegrationSvc}})
+	}
+	cases = append(cases,
+		tierCase{name: "unpair on the accessory's one entity",
+			setup: func(f *fakeHA) { f.ent("light.bridge_lamp", "homekit", "on", map[string]any{"_di": "dev_bridge"}) },
+			args:  []string{"homekit.unpair", "--device", "dev_bridge"}, exit: 3, tier: "typed", reasons: []string{reasonDeviceRemoval}},
+		tierCase{name: "a removal stored in a script keeps the reason",
+			setup: func(f *fakeHA) {
+				f.script("drop_bulb", map[string]any{"action": "zha.remove", "data": map[string]any{"ieee": "00:0d:6f:00:0a:90:69:e7"}})
+			},
+			args: []string{"script.turn_on", "script.drop_bulb"}, exit: 3, tier: "typed", reasons: []string{reasonStoredMembers, reasonDeviceRemoval}},
+		tierCase{name: "a gateway's sub-device removal stored with its own device_id",
+			setup: func(f *fakeHA) {
+				f.script("drop_sensor", map[string]any{"action": "xiaomi_aqara.remove_device", "data": map[string]any{"device_id": "158d0000000001"}})
+			},
+			args: []string{"script.turn_on", "script.drop_sensor"}, exit: 3, tier: "typed", reasons: []string{reasonDeviceRemoval}},
+		tierCase{name: "opening the Zigbee network stays a preview",
+			args: []string{"zha.permit", "--set", "duration=60"}, exit: 3, tier: "preview", reasons: []string{reasonIntegrationSvc}, absent: []string{reasonDeviceRemoval}},
+	)
+	runTierCases(t, cases)
+}
+
 func TestDisruptiveButtonPressIsPreviewed(t *testing.T) {
 	cases := []tierCase{
 		{name: "restart device_class",

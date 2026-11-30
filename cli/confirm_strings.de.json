@@ -561,6 +561,7 @@
   "reason.owned_also": "Zusätzlich: Das {action}, und HA NOVA kann das nicht prüfen",
   "reason.owned_effect": "Zusätzlich: Das {effect}",
   "reason.config_delete": "Das entfernt den Eintrag aus Home Assistant",
+  "reason.device_removal": "Das entfernt ein Gerät oder seine Kopplung; zurück bekommst du es nur, indem du es neu koppelst",
   "reason.many": "Das wirkt auf {count} Geräte auf einmal",
   "reason.picked_area": "Die Auswahl hat HA NOVA aus dem genannten Bereich getroffen",
   "reason.picked_device": "Die Auswahl hat HA NOVA aus dem genannten Gerät getroffen",
