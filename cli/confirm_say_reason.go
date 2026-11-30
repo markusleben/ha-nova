@@ -71,6 +71,8 @@ func sayReason(lang string, e *tierEngine, env *verbEnvelope, plan storedPlan, r
 		return through(confirmT(lang, "reason.owned_also", "action", sayOwnedAction(lang, env, r))), true
 	case reasonConfigDelete:
 		return confirmT(lang, "reason.config_delete"), true
+	case reasonDeviceRemoval:
+		return confirmT(lang, "reason.device_removal"), true
 	case reasonOwnedMember:
 		if directOwnedCall(env, r) { // its preview says it all
 			return "", false
