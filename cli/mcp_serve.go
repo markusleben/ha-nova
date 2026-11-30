@@ -295,14 +295,14 @@ func (b *chatBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case version != mcpModernVersion:
 		status = http.StatusBadRequest
 		writeRPCError(w, body, status, &rpcError{Code: rpcUnsupportedProto, Message: "Unsupported protocol version",
-			Data: map[string]any{"supported": append([]string{mcpModernVersion}, mcpLegacyVersions...), "requested": version}})
+			Data: map[string]any{"supported": append([]string{mcpModernVersion}, mcpLegacyVersions...)}})
 		return
-	default:
-		if why := headerMismatch(r.Header, body); why != "" {
-			status = http.StatusBadRequest
-			writeRPCError(w, body, status, &rpcError{Code: rpcHeaderMismatch, Message: why})
-			return
-		}
+	}
+	modern, why := modernRequest(r.Header, body)
+	if why != "" {
+		status = http.StatusBadRequest
+		writeRPCError(w, body, status, &rpcError{Code: rpcHeaderMismatch, Message: why})
+		return
 	}
 	srv.handle(body)
 	if out.Len() == 0 { // a notification or a response: nothing to answer
@@ -310,7 +310,7 @@ func (b *chatBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		return
 	}
-	if version == mcpModernVersion {
+	if modern {
 		status = modernStatus(out.Bytes())
 	}
 	w.Header().Set("Content-Type", "application/json")

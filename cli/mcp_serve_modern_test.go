@@ -51,11 +51,39 @@ func TestServeModernHTTPRules(t *testing.T) {
 			t.Fatalf("%s: HTTP %d code %d, want %d %d: %s", c.name, status, code, c.status, c.code, body)
 		}
 	}
+	for _, c := range []struct {
+		name    string
+		headers map[string][]string
+		body    string
+		status  int
+		code    int
+	}{
+		{"no version header, modern _meta", map[string][]string{"Mcp-Protocol-Version": nil}, `{"jsonrpc":"2.0","id":10,"method":"tasks/list","params":{` + meta + `}}`, http.StatusNotFound, rpcMethodNotFound},
+		{"legacy header, modern _meta", map[string][]string{"Mcp-Protocol-Version": {"2025-11-25"}}, `{"jsonrpc":"2.0","id":11,"method":"tools/list","params":{` + meta + `}}`, http.StatusBadRequest, rpcHeaderMismatch},
+		{"two version headers", map[string][]string{"Mcp-Protocol-Version": {mcpModernVersion, "2025-11-25"}}, `{"jsonrpc":"2.0","id":12,"method":"tools/list","params":{` + meta + `}}`, http.StatusBadRequest, rpcHeaderMismatch},
+		{"two Mcp-Method headers", map[string][]string{"Mcp-Method": {"tools/list", "tools/call"}}, `{"jsonrpc":"2.0","id":13,"method":"tools/list","params":{` + meta + `}}`, http.StatusBadRequest, rpcHeaderMismatch},
+		{"Mcp-Method mismatch, non-string name", map[string][]string{"Mcp-Method": {"tools/call"}}, `{"jsonrpc":"2.0","id":14,"method":"tools/list","params":{"name":5,` + meta + `}}`, http.StatusBadRequest, rpcHeaderMismatch},
+		{"empty Mcp-Name", map[string][]string{"Mcp-Method": {"prompts/get"}, "Mcp-Name": {""}}, `{"jsonrpc":"2.0","id":15,"method":"prompts/get","params":{"name":"ha-nova-review",` + meta + `}}`, http.StatusBadRequest, rpcHeaderMismatch},
+		{"Mcp-Name malformed base64", map[string][]string{"Mcp-Method": {"prompts/get"}, "Mcp-Name": {"=?base64?!!?="}}, `{"jsonrpc":"2.0","id":16,"method":"prompts/get","params":{"name":"ha-nova-review",` + meta + `}}`, http.StatusBadRequest, rpcHeaderMismatch},
+	} {
+		h := modern(nil)
+		for k, v := range c.headers {
+			if v == nil {
+				delete(h, k)
+				continue
+			}
+			h[k] = v
+		}
+		status, body := s.raw(http.MethodPost, h, c.body)
+		if code, _ := errorOf(body); status != c.status || code != c.code {
+			t.Fatalf("%s: HTTP %d code %d, want %d %d: %s", c.name, status, code, c.status, c.code, body)
+		}
+	}
 	// An unknown revision: 400 with the versions this bridge speaks, under the request's id.
 	h := s.as(userA)
 	h["Mcp-Protocol-Version"] = []string{"2099-01-01"}
 	status, body := s.raw(http.MethodPost, h, `{"jsonrpc":"2.0","id":"x","method":"server/discover"}`)
-	if code, id := errorOf(body); status != http.StatusBadRequest || code != rpcUnsupportedProto || id != "x" || !strings.Contains(body, `"supported":["2026-07-28","2025-11-25"`) {
+	if code, id := errorOf(body); status != http.StatusBadRequest || code != rpcUnsupportedProto || id != "x" || !strings.Contains(body, `"supported":["2026-07-28","2025-11-25"`) || strings.Contains(body, "2099") {
 		t.Fatalf("unknown revision: %d %s", status, body)
 	}
 	// Legacy era: a JSON-RPC error stays HTTP 200, as before.

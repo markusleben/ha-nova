@@ -14,50 +14,65 @@ import (
 
 const rpcHeaderMismatch = -32020
 
-// headerMismatch: why a 2026-07-28 request's MCP-Protocol-Version, Mcp-Method,
-// or Mcp-Name header disagrees with its body; "" when they agree. A missing
-// Mcp-Method or Mcp-Name passes: not every chat app sends them.
-func headerMismatch(h http.Header, body []byte) string {
-	var msg struct {
-		Method string `json:"method"`
-		Params struct {
-			Name string                     `json:"name"`
-			URI  string                     `json:"uri"`
-			Meta map[string]json.RawMessage `json:"_meta"`
-		} `json:"params"`
+// modernRequest: whether a request speaks 2026-07-28 (its header or its
+// _meta says so), and why its MCP-Protocol-Version, Mcp-Method, or Mcp-Name
+// header disagrees with the body ("" when they agree). Fields are read as
+// dispatch reads them. A missing header passes: not every chat app sends
+// them; one that is present must match a string in the body. A body
+// without a version is left to dispatch, which refuses it.
+func modernRequest(h http.Header, body []byte) (bool, string) {
+	versions := h.Values("Mcp-Protocol-Version")
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body, &fields) != nil {
+		return len(versions) == 1 && versions[0] == mcpModernVersion, "" // the server answers a body it can't read itself
 	}
-	if json.Unmarshal(body, &msg) != nil {
-		return "" // the server answers a body it can't read itself
+	var params struct {
+		Meta map[string]json.RawMessage `json:"_meta"`
 	}
-	version := ""
-	_ = json.Unmarshal(msg.Params.Meta["io.modelcontextprotocol/protocolVersion"], &version)
-	name := msg.Params.Name
-	if msg.Method == "resources/read" {
-		name = msg.Params.URI
+	var named map[string]json.RawMessage
+	_ = json.Unmarshal(fields["params"], &params)
+	_ = json.Unmarshal(fields["params"], &named)
+	method, _ := jsonString(fields["method"])
+	version, _ := jsonString(params.Meta["io.modelcontextprotocol/protocolVersion"])
+	modern := version == mcpModernVersion || len(versions) == 1 && versions[0] == mcpModernVersion
+	if _, request := fields["id"]; !request || !modern {
+		return modern, ""
 	}
-	method, named := h.Values("Mcp-Method"), h.Values("Mcp-Name")
+	nameKey := "name"
+	if method == "resources/read" {
+		nameKey = "uri"
+	}
+	name, _ := jsonString(named[nameKey])
 	switch {
-	case version != "" && version != h.Get("Mcp-Protocol-Version"):
-		return "Header mismatch: MCP-Protocol-Version does not match _meta io.modelcontextprotocol/protocolVersion"
-	case len(method) > 1 || len(method) == 1 && method[0] != msg.Method:
-		return "Header mismatch: Mcp-Method does not match the request's method"
-	case len(named) > 1 || len(named) == 1 && headerValue(named[0]) != name:
-		return "Header mismatch: Mcp-Name does not match the request's name or uri"
+	case len(versions) > 1 || len(versions) == 1 && version != "" && versions[0] != version:
+		return true, "Header mismatch: MCP-Protocol-Version does not match _meta io.modelcontextprotocol/protocolVersion"
+	case !mirrors(h.Values("Mcp-Method"), method, false):
+		return true, "Header mismatch: Mcp-Method does not match the request's method"
+	case !mirrors(h.Values("Mcp-Name"), name, true):
+		return true, "Header mismatch: Mcp-Name does not match the request's name or uri"
 	}
-	return ""
+	return true, ""
 }
 
-// headerValue decodes the =?base64?…?= form a client uses for a value that
-// isn't plain ASCII.
-func headerValue(v string) string {
-	inner, ok := strings.CutPrefix(v, "=?base64?")
-	if inner, found := strings.CutSuffix(inner, "?="); ok && found {
-		if raw, err := base64.StdEncoding.DecodeString(inner); err == nil {
-			return string(raw)
-		}
-		return "\x00" // malformed: matches no body value
+// mirrors: no header, or exactly one whose value (base64 decoded where the
+// header allows it) equals a non-empty body value.
+func mirrors(values []string, body string, encoded bool) bool {
+	if len(values) == 0 {
+		return true
 	}
-	return v
+	value, ok := values[0], len(values) == 1 && body != ""
+	if inner, sentinel := strings.CutPrefix(value, "=?base64?"); encoded && sentinel && strings.HasSuffix(inner, "?=") {
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimSuffix(inner, "?="))
+		value, ok = string(raw), ok && err == nil
+	}
+	return ok && value == body
+}
+
+// jsonString: raw as a JSON string, false for anything else.
+func jsonString(raw json.RawMessage) (string, bool) {
+	var s string
+	err := json.Unmarshal(raw, &s)
+	return s, err == nil && len(raw) > 0 && raw[0] == '"'
 }
 
 // modernStatus: the HTTP status of a 2026-07-28 answer. A JSON-RPC error is
