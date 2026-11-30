@@ -34,18 +34,17 @@ import (
 // A set value becomes a fixed marker, an empty one stays empty, so "is a code
 // set" stays readable. Nothing the skills or verbs read needs the values;
 // writes that carry a marker back are refused (holdsHiddenValue).
-func redactSecrets(body []byte, nonces bool) []byte {
-	if !bytes.Contains(body, []byte("mobile_app")) && !bytes.Contains(body, []byte("ios.notification")) &&
-		!(nonces && bytes.Contains(body, []byte("HANOVA_"))) && !bytes.Contains(body, []byte("default_code")) &&
-		!bytes.Contains(body, []byte("create_backup")) && !bytes.Contains(body, []byte("active_dataset_tlvs")) &&
-		!bytes.Contains(body, []byte("data_schema")) && !bytes.Contains(body, []byte("discovery_data")) &&
-		!bytes.Contains(body, []byte(`/config"`)) && !bytes.Contains(body, []byte(`"camera.`)) && !bytes.Contains(body, []byte(`"image.`)) && !bytes.Contains(body, []byte("access_token")) &&
-		!bytes.Contains(body, []byte(`\u`)) && !(nonces && (bytes.Contains(body, []byte("oken")) || bytes.Contains(body, []byte("OKEN")))) { // an escaped key spells none of these
+func redactSecrets(body []byte, nonces bool) []byte { return redactFrom(body, nonces, 0) }
+
+// redactFrom is redactSecrets with its lists kept as bytes from level top
+// (decodeAt); -1 decodes every element.
+func redactFrom(body []byte, nonces bool, top int) []byte {
+	if !mayHoldSecret(body, nonces) {
 		return body
 	}
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
-	v, err := decodeOrdered(dec)
+	v, err := decodeAt(dec, top, nonces)
 	if err == nil {
 		_, err = dec.Token()
 		if err == io.EOF {
@@ -69,6 +68,18 @@ func redactSecrets(body []byte, nonces bool) []byte {
 		return body
 	}
 	return out
+}
+
+// mayHoldSecret: body spells something redactValue hides, in any case
+// (redactValue folds case: a phone event's name, a key); without one,
+// nothing in it is hidden.
+func mayHoldSecret(body []byte, nonces bool) bool {
+	lower := bytes.ToLower(body)
+	has := func(word string) bool { return bytes.Contains(lower, []byte(word)) }
+	return has("mobile_app") || has("ios.notification") || nonces && has("hanova_") || has("default_code") ||
+		has("create_backup") || has("active_dataset_tlvs") || has("data_schema") || has("discovery_data") ||
+		has(`/config"`) || has(`"camera.`) || has(`"image.`) || has("access_token") ||
+		has(`\u`) || nonces && has("oken") // an escaped key spells none of these
 }
 
 // jsonObject keeps an object's key order, so a redacted config keeps its
@@ -110,7 +121,18 @@ func marshalPlain(v any) ([]byte, error) {
 }
 
 // decodeOrdered decodes one JSON value; objects become *jsonObject.
-func decodeOrdered(dec *json.Decoder) (any, error) {
+func decodeOrdered(dec *json.Decoder) (any, error) { return decodeAt(dec, -1, false) }
+
+// decodeAt is decodeOrdered, except on the way to a response's list: the
+// list itself, a Relay answer's data, a core answer's data.body, or the
+// compact registry's data.entities (level 0, 1, 2: the object keys taken
+// from the top; -1 off that way). There an
+// element that spells no secret and no escape stays its own bytes, so only
+// the elements that may hold one are decoded and written again: in a large
+// home's entity registry or state list that is a few rows of thousands
+// (MAR-307). redactValue looks at nothing above an element, so each element
+// is redacted as it would be in the whole.
+func decodeAt(dec *json.Decoder, level int, nonces bool) (any, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -124,7 +146,11 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 				return nil, err
 			}
 			key, _ := keyTok.(string)
-			v, err := decodeOrdered(dec)
+			next := -1
+			if level == 0 && key == "data" || level == 1 && (key == "body" || key == "entities") {
+				next = level + 1
+			}
+			v, err := decodeAt(dec, next, nonces)
 			if err != nil {
 				return nil, err
 			}
@@ -140,7 +166,12 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 	case json.Delim('['):
 		list := []any{}
 		for dec.More() {
-			v, err := decodeOrdered(dec)
+			var v any
+			if level < 0 {
+				v, err = decodeAt(dec, -1, false)
+			} else {
+				v, err = decodeElement(dec, nonces)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -150,6 +181,21 @@ func decodeOrdered(dec *json.Decoder) (any, error) {
 		return list, err
 	}
 	return tok, nil
+}
+
+// decodeElement decodes one list element, or keeps its bytes when it spells
+// no secret and no escape (a nested JSON string escapes its quotes).
+func decodeElement(dec *json.Decoder, nonces bool) (any, error) {
+	var raw json.RawMessage
+	if err := dec.Decode(&raw); err != nil {
+		return nil, err
+	}
+	if !mayHoldSecret(raw, nonces) && !bytes.Contains(raw, []byte(`\`)) {
+		return raw, nil
+	}
+	sub := json.NewDecoder(bytes.NewReader(raw))
+	sub.UseNumber()
+	return decodeOrdered(sub)
 }
 
 // jsonFields returns an object's fields, or nil.

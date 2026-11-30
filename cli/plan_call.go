@@ -475,9 +475,11 @@ func (e *tierEngine) evaluate(req planCallRequest, targets []verbTarget) *tierRe
 	}
 	e.censusMoot = e.callTargetTyped(req, targets)
 	e.warmCensus()
-	reads = append(reads, // checkManagers reads them after the walk: how far a cut walk got must not decide them
-		func() { e.s.warmWS(map[string]any{"type": "config_entries/get"}) },
-		func() { e.s.warmWS(map[string]any{"type": "config/entity_registry/list"}) })
+	// checkManagers reads these after the walk: how far a cut walk got must
+	// not decide them. The registry, a large home's longest read (MAR-307),
+	// runs beside the walk instead of before it.
+	reads = append(reads, func() { e.s.warmWS(map[string]any{"type": "config_entries/get"}) })
+	e.warm(func() { e.s.warmWS(map[string]any{"type": "config/entity_registry/list"}) })
 	prefetch(reads) // the consumer scan of every frozen target, warmed in parallel
 	e.called(req.Service)
 	switch {
