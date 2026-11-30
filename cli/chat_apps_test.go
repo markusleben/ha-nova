@@ -61,7 +61,7 @@ func useChatApps(t *testing.T, app *fakeChatApp, ha *fakeChatHA, link string) {
 	})
 	setupOwnerIngress, setupSignedInUser = &CloudIngressClient{}, "owner-id"
 	chatAppsReadyWait, chatAppsPollEvery = 5*time.Second, time.Millisecond
-	setupLinkRemoteOrigin = func(runtimeConfig) string { return link }
+	setupLinkRemoteOrigin = func(runtimeConfig) (string, error) { return link, nil }
 	chatAppsCall = func(_ context.Context, client *CloudIngressClient, body map[string]any) (chatAppsState, error) {
 		if client == nil {
 			t.Error("chat apps called without the owner's session")

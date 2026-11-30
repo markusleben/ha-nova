@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -118,5 +121,52 @@ func replaceLocalCloudDiscoveryTransport(
 	}
 	return func() {
 		resolveLocalRelayTransportForCLI = previous
+	}
+}
+
+// A read that fails, or finds anything but remote access off, keeps the
+// saved Link address (chat-apps status names why); only Home Assistant
+// saying remote access is off or not connected leaves none.
+func TestLinkOriginKeepsSavedAddressUnlessLinkIsOff(t *testing.T) {
+	const credential = "hanova-dev-v1.AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+	const domain = "example123.ui.nabu.casa"
+	status := func(enabled, connected bool, cert string) string {
+		return fmt.Sprintf(`{"ok":true,"data":{"logged_in":true,"active_subscription":true,"remote_connected":%t,"remote_domain":"%s","remote_certificate_status":"%s","remote_certificate":{"common_name":"%s","alternative_names":["%s"]},"prefs":{"remote_enabled":%t}}}`, connected, domain, cert, domain, domain, enabled)
+	}
+	saved := runtimeConfig{Cloud: &cloudLifecycleMetadata{Current: &cloudConnectionMetadata{Origin: "https://" + domain}}}
+	for _, c := range []struct {
+		name, ws string
+		code     int
+		off      bool
+		why      string
+	}{
+		{"remote access off", status(false, true, "ready"), http.StatusOK, true, "remote access"},
+		{"not connected", status(true, false, "ready"), http.StatusOK, true, "remote access"},
+		{"certificate validating", status(true, true, "validating"), http.StatusOK, false, `certificate status "validating"`},
+		{"relay error", `{"ok":false,"error":{"code":"UPSTREAM_WS_ERROR","message":"x"}}`, http.StatusBadGateway, false, "HTTP 502"},
+	} {
+		relay := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+			response.Header().Set("Content-Type", "application/json")
+			if request.URL.Path == "/health" {
+				_, _ = response.Write([]byte(`{"ok":true,"data":{"relay_instance_id":"relay-instance-123"}}`))
+				return
+			}
+			response.WriteHeader(c.code)
+			_, _ = response.Write([]byte(c.ws))
+		}))
+		restore := replaceLocalCloudDiscoveryTransport(t, relay.URL, relay.Client(), credential)
+		local, why := setupLinkRemoteOrigin(saved)
+		restore()
+		relay.Close()
+		if local != "" || errors.Is(why, errLinkOff) != c.off || why == nil || !strings.Contains(why.Error(), c.why) {
+			t.Fatalf("%s: %q, %v", c.name, local, why)
+		}
+		want := map[bool]string{false: "https://" + domain}[c.off]
+		if got := chatAppsLinkOrigin(saved, local, why); got != want {
+			t.Fatalf("%s: address %q, want %q", c.name, got, want)
+		}
+	}
+	if got := chatAppsLinkOrigin(runtimeConfig{}, "", errors.New("no Relay")); got != "" {
+		t.Fatalf("no saved Link: %q", got)
 	}
 }

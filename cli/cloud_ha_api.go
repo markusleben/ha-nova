@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -144,10 +145,13 @@ func (status HACloudStatus) ValidateForOrigin(origin CloudOrigin) error {
 			nil,
 		)
 	}
-	if !status.Prefs.RemoteEnabled ||
-		!status.RemoteConnected || status.RemoteCertificateStatus != "ready" ||
-		domain != origin.CanonicalHost || status.RemoteCertificate == nil {
-		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link status", nil)
+	switch {
+	case !status.Prefs.RemoteEnabled || !status.RemoteConnected:
+		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link remote access", nil)
+	case status.RemoteCertificateStatus != "ready":
+		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link certificate status "+strconv.Quote(status.RemoteCertificateStatus), nil)
+	case domain != origin.CanonicalHost || status.RemoteCertificate == nil:
+		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link domain", nil)
 	}
 	names := make(map[string]struct{}, len(status.RemoteCertificate.AlternativeNames)+1)
 	names[strings.ToLower(strings.TrimSuffix(status.RemoteCertificate.CommonName, "."))] = struct{}{}

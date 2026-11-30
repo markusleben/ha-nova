@@ -14,7 +14,7 @@ func TestSetupPageChatRowChecksLinkAgain(t *testing.T) {
 	useChatApps(t, app, &fakeChatHA{first: chatHAReady}, "")
 	var mu sync.Mutex
 	link := ""
-	setupLinkRemoteOrigin = func(runtimeConfig) string { mu.Lock(); defer mu.Unlock(); return link }
+	setupLinkRemoteOrigin = func(runtimeConfig) (string, error) { mu.Lock(); defer mu.Unlock(); return link, nil }
 	p := chatPage(t)
 	p.flow.cfg.HAURL = "http://homeassistant.local:8123/"
 	done := p.runControl()
@@ -79,7 +79,7 @@ func TestSetupPageRerunChatRowChecksLinkAgain(t *testing.T) {
 	stubRerunApp(t, true, chatAppsHA{version: "2026.10.1", appVersion: "0.11.0"}, nil)
 	var mu sync.Mutex
 	link := ""
-	setupLinkRemoteOrigin = func(runtimeConfig) string { mu.Lock(); defer mu.Unlock(); return link }
+	setupLinkRemoteOrigin = func(runtimeConfig) (string, error) { mu.Lock(); defer mu.Unlock(); return link, nil }
 	page, stdout, done := startSetupPageFlowWith(t, "", rerunFlow(paths, cfg, state, marker))
 
 	s := page.waitFor("the re-run screen", accepting("chat_recheck"))

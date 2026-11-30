@@ -80,15 +80,16 @@ type setupPagePhone struct {
 }
 
 // Test seam: the Home Assistant Link address while its remote access is on
-// for this home, else "".
-var setupLinkRemoteOrigin = func(cfg runtimeConfig) string {
+// for this home, else "" and why: errLinkOff when Home Assistant said so,
+// else the reason the read failed.
+var setupLinkRemoteOrigin = func(cfg runtimeConfig) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	found, err := discoverCloudFromLocalRelay(ctx, cfg)
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return found.Origin.InputOrigin // the address Home Assistant's cloud/status names
+	return found.Origin.InputOrigin, nil // the address Home Assistant's cloud/status names
 }
 
 // pageControl shows step 3 until "Continue", then does what its
@@ -115,9 +116,11 @@ func (f *setupFlow) pageControl() int {
 		}
 	}
 	origin, originRead := "", false
+	var originWhy error
 	linkOrigin := func() string { // read once, only when a row needs it
 		if !originRead {
-			origin, originRead = setupLinkRemoteOrigin(f.cfg), true
+			origin, originWhy = setupLinkRemoteOrigin(f.cfg)
+			originRead = true
 		}
 		return origin
 	}
@@ -126,7 +129,7 @@ func (f *setupFlow) pageControl() int {
 	} else if f.pageRerunning && f.cfg.Cloud.ready() && f.cfg.RoutePolicy == routePolicyAutomatic {
 		ctl.Link = "on" // the fallback this row offers; other routes stay with `ha-nova server route`
 	}
-	chatOrigin := func() string { return chatAppsLinkOrigin(f.cfg, linkOrigin()) } // as `ha-nova chat-apps`
+	chatOrigin := func() string { return chatAppsLinkOrigin(f.cfg, linkOrigin(), originWhy) } // as `ha-nova chat-apps`
 	var chat chatAppsOffer
 	chatOK := false
 	readChat := func() *setupPageChat { // also on the row's Check again

@@ -238,11 +238,12 @@ func printCompletedSetupOverview(out io.Writer, paths runtimePaths, cfg runtimeC
 		return err
 	}
 	f.pagePhones(&ctl)
-	origin := chatAppsLinkOrigin(cfg, setupLinkRemoteOrigin(cfg))
+	local, why := setupLinkRemoteOrigin(cfg)
+	origin := chatAppsLinkOrigin(cfg, local, why)
 	if origin != "" && f.setupLinkOffered(out) {
 		ctl.Link = "offer"
 	}
-	ctl.Chat = f.pageRerunChat(func() string { return chatAppsLinkOrigin(cfg, origin) })
+	ctl.Chat = f.pageRerunChat(func() string { return origin })
 	host := terminalSafeName(cfg.HAHost)
 	if host == "" && cfg.Cloud.ready() {
 		host = cfg.Cloud.Current.Origin

@@ -390,7 +390,7 @@ func (f *setupFlow) printChatApps(url, note string) {
 // once they are on, and a line about how it went; both print after the
 // outcome, which clears the screen.
 func (f *setupFlow) offerChatApps() (url, note string) {
-	offer, ok := readChatAppsOffer(setupOwnerIngress, f.paths, func() string { return setupLinkRemoteOrigin(f.cfg) })
+	offer, ok := readChatAppsOffer(setupOwnerIngress, f.paths, func() string { origin, _ := setupLinkRemoteOrigin(f.cfg); return origin })
 	switch {
 	case !ok:
 		return "", ""
