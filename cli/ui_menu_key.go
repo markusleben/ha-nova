@@ -26,7 +26,7 @@ func readSetupMenuKeyFrom(in *os.File) (string, error) {
 		return "", io.EOF
 	}
 	if buf[0] != 27 {
-		return setupMenuKeyFor(rune(buf[0]), false), nil
+		return setupMenuKeyFor(rune(buf[0]), 0), nil
 	}
 	if !menuInputPending(in, menuEscapeWait) {
 		return "back", nil // a lone Esc
@@ -52,7 +52,10 @@ func readSetupMenuKeyFrom(in *os.File) (string, error) {
 		if _, err := in.Read(buf[:]); err != nil {
 			return "", err
 		}
-		if buf[0] >= 0x40 && buf[0] <= 0x7e {
+		switch {
+		case buf[0] < 0x20 || buf[0] > 0x7e: // not part of a sequence: a cut-off one ends, the key counts
+			return setupMenuKeyFor(rune(buf[0]), 0), nil
+		case buf[0] >= 0x40:
 			return setupMenuCSIKey(string(params), buf[0]), nil
 		}
 		params = append(params, buf[0])
@@ -60,13 +63,15 @@ func readSetupMenuKeyFrom(in *os.File) (string, error) {
 	return "", nil
 }
 
-// setupMenuKeyFor maps a key to its menu action. ctrl: Ctrl was held (a
-// CSI u sequence reports it apart from the letter).
-func setupMenuKeyFor(key rune, ctrl bool) string {
+// setupMenuKeyFor maps a key to its menu action. mods: the modifier bits a
+// CSI sequence reports apart from the key (1 Shift, 2 Alt, 4 Ctrl, 8 Super,
+// 16 Hyper, 32 Meta, 64 Caps Lock, 128 Num Lock). Ctrl+C exits; a key held
+// with anything but Shift or a lock is no menu key (Alt+Enter never picks).
+func setupMenuKeyFor(key rune, mods int) string {
 	switch {
-	case key == 3, ctrl && (key == 'c' || key == 'C'):
+	case key == 3, mods&4 != 0 && (key == 'c' || key == 'C'):
 		return "exit"
-	case ctrl:
+	case mods&^(1|64|128) != 0:
 		return ""
 	}
 	switch key {
@@ -104,6 +109,11 @@ func setupMenuCSIKey(params string, final byte) string {
 		}
 		return n, event
 	}
+	bits := func(mods int) int { return max(mods-1, 0) } // the sequence sends 1 + the bits
+	mods, event := number(1)
+	if mods < 0 || event == "3" {
+		return ""
+	}
 	switch final {
 	case 'A':
 		return "up"
@@ -111,21 +121,17 @@ func setupMenuCSIKey(params string, final byte) string {
 		return "down"
 	case 'u':
 		key, _ := number(0)
-		mods, event := number(1)
-		if key < 0 || mods < 0 || event == "3" {
+		if key < 0 {
 			return ""
 		}
-		return setupMenuKeyFor(rune(key), mods > 0 && (mods-1)&4 != 0)
+		return setupMenuKeyFor(rune(key), bits(mods))
 	case '~':
-		if first, _ := number(0); first != 27 || len(fields) != 3 {
-			return ""
-		}
-		mods, _ := number(1)
+		first, _ := number(0)
 		key, _ := number(2)
-		if key < 0 || mods < 0 {
+		if first != 27 || len(fields) != 3 || key < 0 {
 			return ""
 		}
-		return setupMenuKeyFor(rune(key), mods > 0 && (mods-1)&4 != 0)
+		return setupMenuKeyFor(rune(key), bits(mods))
 	}
 	return ""
 }

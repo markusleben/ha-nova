@@ -40,6 +40,13 @@ func TestReadSetupMenuKeyEscapeSequences(t *testing.T) {
 		"\x1b[121;2u":   "yes",
 		"\x1b[1;2A":     "up",
 		"\x1b[3~":       "",
+		"\x1b[1;1:3B":   "",
+		"\x1b[1;1:2B":   "down",
+		"\x1b[13;3u":    "",
+		"\x1b[27;3;13~": "",
+		"\x1b[13;129u":  "enter",
+		"\x1b[\r":       "enter",
+		"\x1b[1\x03":    "exit",
 	} {
 		reader, writer, err := os.Pipe()
 		if err != nil {
