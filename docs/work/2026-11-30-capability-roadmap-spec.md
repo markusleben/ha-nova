@@ -14,7 +14,7 @@ Areas already covered (ha-ui-parity, chat-parity) stay as they are. What is open
 
 | Gap | Value | Cost | Relay source | App |
 |---|---|---|---|---|
-| Adding and removing Zigbee devices (ZHA, Zigbee2MQTT) | high: the first thing a new user gets stuck on | S–M | no | no (the gate already rates these calls) |
+| Adding and removing Zigbee devices (ZHA, Zigbee2MQTT) | high: the first thing a new user gets stuck on | S–M | no | yes (gate: stricter call rules) |
 | Adding Matter devices by code, Z-Wave by SmartStart | high | M | no | yes (gate) |
 | Radio diagnostics: neighbours, routes, signal; rebuild routes | medium: "why does my sensor keep dropping" | S | no | yes (gate) |
 | Everyday call speed (a lamp takes several seconds on a slow connection) | high | M | no | maybe |
@@ -39,7 +39,7 @@ Each phase is one train with one or two topics. The order is priority, not a sta
 ### Phase 1: Zigbee pairing (ZHA and Zigbee2MQTT)
 
 - **Ask:** "add my new Zigbee bulb and call it Flur Licht in the hallway", "is the network still open?", "close it", "remove the old door sensor".
-- **Writes and tiers:** opening per D1 (recommended: preview, explicit duration, closed early once the device joined); Zigbee2MQTT per D5; closing ordinary; name and room as the adoption spec (calm or preview, typed where a place carry reaches an access consumer); the ids offer as the ids spec; every removal typed, `zha.remove` included (a preview today). A join-triggered automation with a typed action raises the open to typed. Details: `2026-11-30-radio-pairing-spec.md`.
+- **Writes and tiers:** opening per D1 (recommended: preview, explicit duration, closed early once the device joined); Zigbee2MQTT per D5; closing ordinary; name and room as the adoption spec (calm or preview, typed where a place carry reaches an access consumer); the ids offer as the ids spec; every removal typed, `zha.remove` included (a preview today). A join-triggered automation with a typed action raises the open to typed. The gate learns these stricter rules in the same train (App bump, `min_relay_version` raised), so an older App never rates them at preview. Details: `2026-11-30-radio-pairing-spec.md`.
 - **Reliability bar:** bed scenarios on GitHub Actions with a fake ZHA integration and a Zigbee2MQTT bridge responder: open → join → close early → name and room; open → nothing joins → no device and the closing time stated; a device that joins before the first watch read is still found; a joined lock's unlock stays typed; removal held by the gate until the fake phone taps. Agent-driven bed run of the sentence above. Lane check: the rc agent lane gets the pairing row.
 - **Stays out:** groups and bindings, channel and network settings, coordinator firmware.
 
