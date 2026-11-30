@@ -26,7 +26,7 @@ func readSetupMenuKeyFrom(in *os.File) (string, error) {
 		return "", io.EOF
 	}
 	if buf[0] != 27 {
-		return setupMenuKeyFor(rune(buf[0]), 0), nil
+		return setupMenuKeyFor(int(buf[0]), 0), nil
 	}
 	if !menuInputPending(in, menuEscapeWait) {
 		return "back", nil // a lone Esc
@@ -54,7 +54,7 @@ func readSetupMenuKeyFrom(in *os.File) (string, error) {
 		}
 		switch {
 		case buf[0] < 0x20 || buf[0] > 0x7e: // not part of a sequence: a cut-off one ends, the key counts
-			return setupMenuKeyFor(rune(buf[0]), 0), nil
+			return setupMenuKeyFor(int(buf[0]), 0), nil
 		case buf[0] >= 0x40:
 			return setupMenuCSIKey(string(params), buf[0]), nil
 		}
@@ -67,7 +67,7 @@ func readSetupMenuKeyFrom(in *os.File) (string, error) {
 // CSI sequence reports apart from the key (1 Shift, 2 Alt, 4 Ctrl, 8 Super,
 // 16 Hyper, 32 Meta, 64 Caps Lock, 128 Num Lock). Ctrl+C exits; a key held
 // with anything but Shift or a lock is no menu key (Alt+Enter never picks).
-func setupMenuKeyFor(key rune, mods int) string {
+func setupMenuKeyFor(key, mods int) string {
 	switch {
 	case key == 3, mods&4 != 0 && (key == 'c' || key == 'C'):
 		return "exit"
@@ -124,14 +124,14 @@ func setupMenuCSIKey(params string, final byte) string {
 		if key < 0 {
 			return ""
 		}
-		return setupMenuKeyFor(rune(key), bits(mods))
+		return setupMenuKeyFor(key, bits(mods))
 	case '~':
 		first, _ := number(0)
 		key, _ := number(2)
 		if first != 27 || len(fields) != 3 || key < 0 {
 			return ""
 		}
-		return setupMenuKeyFor(rune(key), bits(mods))
+		return setupMenuKeyFor(key, bits(mods))
 	}
 	return ""
 }
