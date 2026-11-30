@@ -3,8 +3,10 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -165,6 +167,61 @@ func TestGuidedRelayUpdateTypedInstallsOnlyWithTheCode(t *testing.T) {
 			}
 			if plans, _ := filepath.Glob(filepath.Join(planDir(paths), "p_*.json")); tc.want == 1 && len(plans) != 0 {
 				t.Fatalf("the applied plan stays behind: %v", plans)
+			}
+		})
+	}
+}
+
+// A gated App that confirms with its chat code (MAR-332): the guided update
+// shows the App's code here, not the chat's words, and apply --confirm sends
+// what the person typed to that very ask. The right code installs once; a
+// wrong one sends nothing.
+func TestGuidedRelayUpdateTypesTheAppsChatCode(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		typo func(string) string
+		want int32
+		ops  string
+	}{
+		{name: "the right code", typo: func(code string) string { return code }, want: 1, ops: "open,code 4821"},
+		{name: "a wrong code", typo: wrongCode, ops: "open,code 4822"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			paths := guidedUpdatePaths(t)
+			shrinkGuidedUpdatePolling(t, time.Second)
+			s, server := newStaleStoreServer(t, true, 200)
+			s.checks.Store(1)
+			listensForServiceCalls(s.ha)
+			g := &fakeGate{code: "4821"}
+			if tc.want == 0 {
+				g.codeOps = []any{fakeRelayStatus{409, "GATE_CODE_WRONG", "That code is wrong; nothing was approved"}}
+			}
+			answers := s.ha.extra
+			s.ha.extra = func(endpoint string, p map[string]any) (any, bool) {
+				switch endpoint {
+				case "health":
+					health, _ := answers(endpoint, p)
+					gated := map[string]any{"gate": 1, "code": 1}
+					maps.Copy(gated, health.(map[string]any))
+					return gated, true
+				case strings.TrimPrefix(gateMeRoute, "/"):
+					return map[string]any{"window": false, "why": "off", "phone": false, "code": "on"}, true
+				case gateAskRoute:
+					return g.ask(context.Background(), p), true
+				}
+				return answers(endpoint, p)
+			}
+			guidedVerbConfig(t, paths, server.URL)
+			out := &callBuffer{}
+			verified := runGuidedRelayUpdate(paths, homeUpdateRoute(config{RelayBaseURL: server.URL}, "token"), bufio.NewReader(&codeFromOutput{out: out, typo: tc.typo}), out)
+			text := out.String()
+			_, ops, _ := g.snapshot()
+			if s.installs.Load() != tc.want || verified != (tc.want == 1) || strings.Join(ops, ",") != tc.ops ||
+				!strings.Contains(text, "To go ahead, type this code: 4821\n") || strings.Contains(text, "AI assistant") {
+				t.Fatalf("installs=%d verified=%t ops=%v; output: %s", s.installs.Load(), verified, ops, text)
+			}
+			if tc.want == 0 && !strings.Contains(text, "Nothing was installed (the one-time code doesn't match") {
+				t.Fatalf("a wrong code must say why nothing was installed: %s", text)
 			}
 		})
 	}

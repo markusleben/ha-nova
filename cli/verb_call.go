@@ -31,7 +31,11 @@ type verbCall struct {
 	// ha-nova update's guided install: a person waits at this terminal, so
 	// apply --wait waits the ask's whole life, as on the command line.
 	terminal bool
-	outside  func(ask func() (approved bool), unlock bool) error
+	// The guided install's chat code (MAR-332): the four digits the App drew
+	// for this call's ask, shown at the terminal where the person types them
+	// back. Set only on a terminal call; never saved or logged.
+	shownCode string
+	outside   func(ask func() (approved bool), unlock bool) error
 }
 
 // sawRelayVersion keeps the Relay version a trace request answered with.
