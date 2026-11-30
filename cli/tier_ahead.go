@@ -100,8 +100,14 @@ func (e *tierEngine) readAhead(ids []string, depth int) {
 		prefetch(reads)
 		ids = nil
 		if !e.fullRead && slices.ContainsFunc(configs, namesEntryID) { // triggerMatch would pin the full registry's failure
-			if _, err := e.s.warmRead("ws", map[string]any{"type": "config/entity_registry/list"}); err != nil && !answered(err) {
-				return
+			warm := func() error {
+				_, err := e.s.warmRead("ws", map[string]any{"type": "config/entity_registry/list"})
+				return err
+			}
+			if err := warm(); err != nil && !answered(err) {
+				if err = warm(); err != nil && !answered(err) { // the first may have joined evaluate's warm, still in flight (MAR-307): its failure left no entry, so this read is this check's own
+					return
+				}
 			}
 		}
 		for i, automation := range automations {

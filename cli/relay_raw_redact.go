@@ -53,6 +53,9 @@ func redactFrom(body []byte, nonces bool, top int) []byte {
 			err = errors.New("trailing data")
 		}
 	}
+	if err != nil && top >= 0 { // a row Decode refuses (one nested past its depth limit) is the whole walk's to judge
+		return redactFrom(body, nonces, -1)
+	}
 	if err != nil { // plain text, or trailing data: never rewrite a malformed response into a valid one
 		if hidden, did := hideStreamTokenText(string(body)); nonces && did {
 			return []byte(hidden)
@@ -72,14 +75,21 @@ func redactFrom(body []byte, nonces bool, top int) []byte {
 
 // mayHoldSecret: body spells something redactValue hides, in any case
 // (redactValue folds case: a phone event's name, a key); without one,
-// nothing in it is hidden.
+// nothing in it is hidden. It lowers a window at a time, so a large answer
+// costs no copy of its size; windows overlap by more than any word's bytes.
 func mayHoldSecret(body []byte, nonces bool) bool {
-	lower := bytes.ToLower(body)
-	has := func(word string) bool { return bytes.Contains(lower, []byte(word)) }
-	return has("mobile_app") || has("ios.notification") || nonces && has("hanova_") || has("default_code") ||
-		has("create_backup") || has("active_dataset_tlvs") || has("data_schema") || has("discovery_data") ||
-		has(`/config"`) || has(`"camera.`) || has(`"image.`) || has("access_token") ||
-		has(`\u`) || nonces && has("oken") // an escaped key spells none of these
+	const window, overlap = 64 << 10, 64
+	for start := 0; start < len(body); start += window {
+		lower := bytes.ToLower(body[start:min(len(body), start+window+overlap)])
+		has := func(word string) bool { return bytes.Contains(lower, []byte(word)) }
+		if has("mobile_app") || has("ios.notification") || nonces && has("hanova_") || has("default_code") ||
+			has("create_backup") || has("active_dataset_tlvs") || has("data_schema") || has("discovery_data") ||
+			has(`/config"`) || has(`"camera.`) || has(`"image.`) || has("access_token") ||
+			has(`\u`) || nonces && has("oken") { // an escaped key spells none of these
+			return true
+		}
+	}
+	return false
 }
 
 // jsonObject keeps an object's key order, so a redacted config keeps its

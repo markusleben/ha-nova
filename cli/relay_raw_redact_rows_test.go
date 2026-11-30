@@ -76,3 +76,34 @@ func TestRedactListMalformedStays(t *testing.T) {
 		}
 	}
 }
+
+// A row Decode refuses, nested past its depth limit, sends the whole answer
+// down the full walk: it comes out exactly as the whole walk writes it.
+func TestRedactListDeepRowFallsBack(t *testing.T) {
+	for _, depth := range []int{9990, 10001} {
+		deep := strings.Repeat("[", depth) + strings.Repeat("]", depth)
+		body := `{"ok":true,"data":[{"platform":"mobile_app","x":` + deep + `,"default_code":"4711"},{"lock":{"default_code":"9999"}}]}`
+		if got := redactSecrets([]byte(body), false); !bytes.Equal(got, redactFrom([]byte(body), false, -1)) {
+			t.Errorf("depth %d: the answer differs from the full walk", depth)
+		}
+	}
+}
+
+// The guard finds a word across its windows, and in any case Go folds.
+func TestMayHoldSecretWindows(t *testing.T) {
+	pad := strings.Repeat("x", 64<<10-4)
+	for _, body := range []string{pad + "mobile_app", pad + pad + "\"Camera.door", strings.Repeat("y", 200<<10) + "MOBILE_APP"} {
+		if !mayHoldSecret([]byte(body), false) {
+			t.Errorf("missed the word at %d bytes", len(body))
+		}
+	}
+	if !mayHoldSecret([]byte(`?to\u212aen=1`), true) {
+		t.Error("missed an escaped token name")
+	}
+	if !mayHoldSecret([]byte("?to\u212aen=1"), true) { // the Kelvin sign folds to k
+		t.Error("missed a Kelvin-sign token name")
+	}
+	if mayHoldSecret([]byte(pad+pad), true) {
+		t.Error("found a word in padding")
+	}
+}
