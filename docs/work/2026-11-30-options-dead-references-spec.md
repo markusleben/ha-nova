@@ -37,10 +37,12 @@ What Adaptive Lighting does (upstream `custom_components/adaptive_lighting/confi
 - Bed: a fake integration with an options dialog shaped like Adaptive Lighting's (a light list with `entity_missing` on open, a required section), and one light removed. Agent-driven run: "my lighting integration shows an error" → the finding → "remove it" → one chat preview → read back clean, every other option unchanged.
 - Lane check (this escaped to a user's home): the rc agent lane gets the dead-options row.
 
-## Open decisions for Markus
+## Decisions (Markus, 30.11.2026: all option A)
 
-- **D1 How it is found.** A) Whenever the agent opens an integration's settings, by request or for a change (recommended for 0.39: skills only, nothing runs unattended). B) Also in `get --dead-references`, for a reviewed list of integrations (Adaptive Lighting first). That needs more than a table row: a custom integration can't be told from another one under the same domain before its dialog runs, and the App's check lets a sweep open options dialogs only for the built-in helpers it verifies (`gateProbe`), so it needs its own identity check and an App change. C) Every integration's options (not recommended: opening an unknown dialog runs that integration's code during a read the user never asked for).
-- **D2 The suggested fix for a missing id.** A) Remove it; replace it only with one clear match (recommended). B) Always ask what should replace it.
+In his words: "Ja, alle Empfehlungen übernehmen."
+
+- **D1 How it is found.** A) Whenever the agent opens an integration's settings, by request or for a change (recommended for 0.39: skills only, nothing runs unattended). B) Also in `get --dead-references`, for a reviewed list of integrations (Adaptive Lighting first). That needs more than a table row: a custom integration can't be told from another one under the same domain before its dialog runs, and the App's check lets a sweep open options dialogs only for the built-in helpers it verifies (`gateProbe`), so it needs its own identity check and an App change. C) Every integration's options (not recommended: opening an unknown dialog runs that integration's code during a read the user never asked for). **Decided: A** (Markus, 30.11.2026).
+- **D2 The suggested fix for a missing id.** A) Remove it; replace it only with one clear match (recommended). B) Always ask what should replace it. **Decided: A** (Markus, 30.11.2026).
 
 ## Known limits
 

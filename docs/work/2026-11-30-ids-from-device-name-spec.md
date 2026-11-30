@@ -35,10 +35,12 @@ After an inbox adoption the device is called "Bad Heizung", but its entities kee
 - Agent-driven bed run, continuing the adoption run: offer → yes → one plan, one confirmation, every id verified from its registry row.
 - The rc agent lane gets the offer as a row after its inbox row.
 
-## Open decisions for Markus
+## Decisions (Markus, 30.11.2026: all option A)
 
-- **D1 When to offer.** A) Once, right after an adoption or a device rename, only when an id differs (recommended; like Home Assistant's own question). B) Only when the user asks.
-- **D2 How many rows.** A) Every entity of the device whose id differs (recommended; a device rarely has more than 19, more go in further passes). B) Only the main entity, the rest on request.
+In his words: "Ja, alle Empfehlungen übernehmen."
+
+- **D1 When to offer.** A) Once, right after an adoption or a device rename, only when an id differs (recommended; like Home Assistant's own question). B) Only when the user asks. **Decided: A** (Markus, 30.11.2026).
+- **D2 How many rows.** A) Every entity of the device whose id differs (recommended; a device rarely has more than 19, more go in further passes). B) Only the main entity, the rest on request. **Decided: A** (Markus, 30.11.2026).
 
 ## Known limits
 

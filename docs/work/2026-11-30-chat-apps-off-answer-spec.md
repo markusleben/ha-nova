@@ -47,10 +47,12 @@ If D1 C is chosen later, its spec must cover: an off marker that wins over a res
 - Lane check (this escaped to a real home): the bed's chat-apps row turns chat apps off and checks that a signed-in POST to `/api/ha_nova/mcp` gets 404 with the text, as a GitHub dispatch (`testbed-ha-stable.yml`, no agent needed).
 - Host check (maintainer, before deciding D1 C): point Claude and ChatGPT at a home whose chat apps were just turned off (before a restart) and note what each shows.
 
-## Open decisions for Markus
+## Decisions (Markus, 30.11.2026: all option A)
 
-- **D1 What changes.** A) Docs, NOVA page line, and the clearer 404 text until the next restart (recommended: small, no contract change, no rollback risk). B) Docs and NOVA page only. C) The persistent sign after off, with the constraints above, as its own spec after the host check (not recommended now: it weakens the restore guard and breaks CLI 0.38 and older).
-- **D2 Host check.** A) Markus runs the check above once on a throwaway or his own home after turning chat apps off there (recommended; it decides whether a server text is worth anything). B) Skip it and stay with D1 A or B.
+In his words: "Ja, alle Empfehlungen übernehmen."
+
+- **D1 What changes.** A) Docs, NOVA page line, and the clearer 404 text until the next restart (recommended: small, no contract change, no rollback risk). B) Docs and NOVA page only. C) The persistent sign after off, with the constraints above, as its own spec after the host check (not recommended now: it weakens the restore guard and breaks CLI 0.38 and older). **Decided: A** (Markus, 30.11.2026).
+- **D2 Host check.** A) Markus runs the check above once on a throwaway or his own home after turning chat apps off there (recommended; it decides whether a server text is worth anything). B) Skip it and stay with D1 A or B. **Decided: A** (Markus, 30.11.2026).
 
 ## Known limits
 

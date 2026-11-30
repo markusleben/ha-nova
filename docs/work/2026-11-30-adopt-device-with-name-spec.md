@@ -50,9 +50,11 @@ Discovery details:
 - Agent-driven bed run with a fake discovery flow added to the bed's fake integration: "add the device it found and call it Garage light" → one preview, the entry added, the device renamed without a second ask.
 - The rc agent lane (`agent-repair`) gets the inbox request as a row, so a skill change that sends the agent elsewhere fails the lane.
 
-## Open decisions for Markus
+## Decisions (Markus, 30.11.2026: all option A)
 
-- **D1 Discoveries in 0.39.** A) A discovery whose current step is a listed empty confirm form is one preview, and the name usually follows without a second ask. Every other discovery previews each form as today (recommended: no CLI change, covers the usual discovery). B) Also make a multi-form discovery one confirmation (`steps` on the first POST of an existing flow plus a live-form check per step: a CLI change). C) Inbox routing only; discoveries later.
+In his words: "Ja, alle Empfehlungen übernehmen."
+
+- **D1 Discoveries in 0.39.** A) A discovery whose current step is a listed empty confirm form is one preview, and the name usually follows without a second ask. Every other discovery previews each form as today (recommended: no CLI change, covers the usual discovery). B) Also make a multi-form discovery one confirmation (`steps` on the first POST of an existing flow plus a live-form check per step: a CLI change). C) Inbox routing only; discoveries later. **Decided: A** (Markus, 30.11.2026).
 
 ## Known limits
 
