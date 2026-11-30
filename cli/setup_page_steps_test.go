@@ -630,7 +630,9 @@ func TestSetupPageLinkRowOnlyWhenRemoteIsActive(t *testing.T) {
 		installCloudSetupTestSeams(t, coordinator, true, true)
 		previous := setupLinkRemoteOrigin
 		t.Cleanup(func() { setupLinkRemoteOrigin = previous })
-		setupLinkRemoteOrigin = func(runtimeConfig) string { return map[bool]string{true: "https://abc.ui.nabu.casa"}[test.active] }
+		setupLinkRemoteOrigin = func(runtimeConfig) (string, error) {
+			return map[bool]string{true: "https://abc.ui.nabu.casa"}[test.active], nil
+		}
 		p := newPageStepsTest(t, paths, "codex")
 		p.flow.cfg = cfg
 		if test.uninstalled {

@@ -29,7 +29,7 @@ func stubRerunApp(t *testing.T, running bool, chat chatAppsHA, chatErr error) {
 	probeInstalledRelayForSetup = func(string) (bool, string) { return running, "0.11.0" }
 	relayAdvertisesSignInForSetup = func(string) bool { return running }
 	chatAppsReadHA = func(runtimePaths) (chatAppsHA, error) { return chat, chatErr }
-	setupLinkRemoteOrigin = func(runtimeConfig) string { return "" }
+	setupLinkRemoteOrigin = func(runtimeConfig) (string, error) { return "", nil }
 	setupPageLinger = 0
 }
 

@@ -82,7 +82,8 @@ func runChatAppsCommand(paths runtimePaths, args []string) int {
 		return 1
 	}
 	url := ""
-	if base := chatAppsBase(chatAppsLinkOrigin(cfg, setupLinkRemoteOrigin(cfg)), ha.externalURL); base != "" {
+	local, why := setupLinkRemoteOrigin(cfg)
+	if base := chatAppsBase(chatAppsLinkOrigin(cfg, local, why), ha.externalURL); base != "" {
 		url = base + chatAppsConnectorPath
 	}
 	switch action {
@@ -98,8 +99,14 @@ func runChatAppsCommand(paths runtimePaths, args []string) int {
 			fmt.Fprintln(out, "  Chat apps aren't running in Home Assistant. To turn them on: ha-nova chat-apps on")
 		case url != "":
 			printChatAppsHowTo(out, url)
+			if why != nil {
+				fmt.Fprintf(out, "  HA NOVA couldn't check Home Assistant Link from this computer just now, so this is the Link address saved when you set it up.\n  Details for support: %s\n", why)
+			}
 		default:
 			renderSetupParagraph(out, setupT("setup.chat.on_noaddress"), setupT("setup.chat.off_hint"))
+			if why != nil {
+				fmt.Fprintf(out, "  Details for support: %s\n", why)
+			}
 		}
 		return 0
 	}
@@ -158,23 +165,15 @@ func runChatAppsCommand(paths runtimePaths, args []string) int {
 	return 0
 }
 
-// chatAppsLinkOrigin is the Link address chat apps use: local, as read
-// at home (remote access on), else, away from home where that check can't
-// run, the saved Link address.
-func chatAppsLinkOrigin(cfg runtimeConfig, local string) string {
-	if local == "" && cfg.Cloud.ready() && !chatAppsAtHome(cfg) {
+// chatAppsLinkOrigin is the Link address chat apps use: local, as read at
+// home. When Home Assistant answered that remote access isn't ready (why is
+// errLinkOff), there is none; when the read couldn't run (away from home, or
+// the Relay or its answer failed), the saved Link address.
+func chatAppsLinkOrigin(cfg runtimeConfig, local string, why error) string {
+	if local == "" && cfg.Cloud.ready() && !errors.Is(why, errLinkOff) {
 		return cfg.Cloud.Current.Origin
 	}
 	return local
-}
-
-// chatAppsAtHome: this computer reaches the Relay locally, so the local Link
-// check above is the answer (remote access is off), not a guess.
-var chatAppsAtHome = func(cfg runtimeConfig) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	transport, err := resolveRelayTransport(ctx, resolveLocalRelayTransportForCLI, cfg)
-	return err == nil && transport.Via == relayViaLocal
 }
 
 // chatAppsOwnerSession signs the owner in (browser) for the App's owner
