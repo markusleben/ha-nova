@@ -305,6 +305,7 @@ func TestDeviceRemovalServicesAreTyped(t *testing.T) {
 		"xiaomi_aqara.remove_device":     {"--set", "gw_mac=34ce00880088"},
 		"guardian.unpair_sensor":         {"--set", "uid=AB12CD34"},
 		"homekit.unpair":                 nil,
+		"homekit.reset_accessory":        nil,
 		"insteon.delete_all_link":        {"--set", "group=1"},
 		"deconz.remove_orphaned_entries": nil,
 		"unifi.remove_clients":           nil,
@@ -331,6 +332,11 @@ func TestDeviceRemovalServicesAreTyped(t *testing.T) {
 				f.script("drop_sensor", map[string]any{"action": "xiaomi_aqara.remove_device", "data": map[string]any{"device_id": "158d0000000001"}})
 			},
 			args: []string{"script.turn_on", "script.drop_sensor"}, exit: 3, tier: "typed", reasons: []string{reasonDeviceRemoval}},
+		tierCase{name: "a hub child's unpair button is a removal too",
+			setup: func(f *fakeHA) {
+				f.ent("button.hall_sensor_unpair", "tplink", "unknown", map[string]any{"friendly_name": "Hall sensor Unpair"})
+			},
+			args: []string{"button.press", "button.hall_sensor_unpair"}, exit: 3, tier: "typed", reasons: []string{reasonDestructiveButton}},
 		tierCase{name: "opening the Zigbee network stays a preview",
 			args: []string{"zha.permit", "--set", "duration=60"}, exit: 3, tier: "preview", reasons: []string{reasonIntegrationSvc}, absent: []string{reasonDeviceRemoval}},
 	)

@@ -150,13 +150,13 @@ func hassioOwner(name string) string {
 	return "ha-nova:fallback"
 }
 
-// Integration services that remove, exclude, or unpair a device or node: a
-// delete, typed like every other one (raw */remove, plan delete). Z-Wave and
+// Integration services that remove, exclude, or unpair a device or node
+// (a HomeKit reset removes the accessory from Apple Home first): a delete, typed like every other one (raw */remove, plan delete). Z-Wave and
 // Matter removals are WS commands the raw allowlist refuses; Zigbee2MQTT's
 // is an mqtt.publish.
 var deviceRemovalServices = map[string]bool{
 	"zha.remove": true, "xiaomi_aqara.remove_device": true, "guardian.unpair_sensor": true, "homekit.unpair": true,
-	"insteon.delete_all_link": true, "deconz.remove_orphaned_entries": true, "unifi.remove_clients": true,
+	"homekit.reset_accessory": true, "insteon.delete_all_link": true, "deconz.remove_orphaned_entries": true, "unifi.remove_clients": true,
 }
 
 var disruptiveServices = map[string]bool{
@@ -291,7 +291,7 @@ func classifyAction(service string, data map[string]any, st *entityState) (tierL
 // ponytail: name heuristic; an unnamed restart button with no device_class
 // stays ordinary — add integration-specific translation_keys if one surfaces.
 var (
-	destructiveButtonWords = []string{"factory", "wipe", "erase"}
+	destructiveButtonWords = []string{"factory", "wipe", "erase", "unpair"}
 	disruptiveButtonWords  = []string{"restart", "reboot", "shutdown", "poweroff", "reset"}
 	disruptiveButtonPairs  = [][2]string{{"shut", "down"}, {"power", "off"}}
 )

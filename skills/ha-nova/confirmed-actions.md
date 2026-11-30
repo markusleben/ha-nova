@@ -35,7 +35,7 @@ The examples read as single actions, but running or saving an automation, script
 | Example | Reason |
 |---|---|
 | Delete an automation, script, or dashboard | `CONFIG_DELETE` |
-| Press a factory-reset or wipe button on a device | `DESTRUCTIVE_BUTTON` |
+| Press a factory-reset, wipe, or unpair button on a device | `DESTRUCTIVE_BUTTON` |
 | Remove or unpair a device | `DEVICE_REMOVAL` |
 | Delete a helper, scene, area, label, or other item, or clear statistics | `RAW_TYPED` (delete) |
 | Empty a list of the Energy dashboard or drop several of its entries | `RAW_TYPED` (energy_emptied) |
