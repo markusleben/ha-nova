@@ -128,7 +128,8 @@ function boxArgs(home, args, display, keyring = true) {
   return [id, ["run", "--rm", "--name", id, "--user", process.getuid() + ":" + process.getgid(), ...net, ...Object.entries(env).flatMap(([k, v]) => ["-e", k + "=" + v]),
     "-v", home + ":/h", "-v", join(tmp, "zenity") + ":/usr/bin/zenity:ro", "-v", bin + ":/usr/local/bin/ha-nova:ro", KEYRING,
     // A real Secret Service (gnome-keyring, its login keyring in the home): pairing keeps the device key there, as on a desktop. Without one (S5H), no session bus at all.
-    ...(keyring ? ["dbus-run-session", "--", "sh", "-c", "printf lane | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; exec ha-nova \"$@\"", "sh"] : ["ha-nova"]), ...args]];
+    // ha-nova starts only once the daemon owns org.freedesktop.secrets (at most 10 s): asked earlier, D-Bus starts a second daemon that reads the login keyring the first is still writing (#1317).
+    ...(keyring ? ["dbus-run-session", "--", "sh", "-c", "printf lane | gnome-keyring-daemon --unlock --components=secrets >/dev/null 2>&1; i=0; until dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner string:org.freedesktop.secrets 2>/dev/null | grep -q 'boolean true' || [ $i -ge 100 ]; do i=$((i+1)); sleep 0.1; done; exec ha-nova \"$@\"", "sh"] : ["ha-nova"]), ...args]];
 }
 function box(home, args, { display = true, keyring = true } = {}) {
   const [id, argv] = boxArgs(home, args, display, keyring);

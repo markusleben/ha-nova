@@ -61,6 +61,7 @@ export function appPreview(ctx) {
         ctx.check("a", "App preview runs the image pulled at the recorded digest", Boolean(running) && tagged.startsWith(`${running} `) && tagged.includes(`${want.image}@${want.digest}`), `${want.image}@${want.digest}`),
         ctx.check("a", "pairing kept (device registry and TLS key unchanged)", ctx.registryHash() === registryBefore, "paired computers pin the TLS key; lastUsedAtMs and the App's own safety-check record (minted at start) excluded"),
       ];
+      await ctx.ready?.("after the in-place install");
       const html = await ctx.page();
       // The 0.31 page (0.13.28, #1158) shows the connection as a status pill; older Apps as a paragraph.
       const connected = html.includes("<h2>Home Assistant</h2><p>Connected.</p>") || html.includes('<span>Home Assistant</span><span class="pill good">Connected</span>');

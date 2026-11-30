@@ -274,19 +274,57 @@ async function haosIdentity() {
   if (!isQemu) throw new Error("HAOS listener owner/UUID mismatch; refusing to read or send the VM credential");
   llat = readFileSync(CFG.creds, "utf8").match(/^- Long-lived token \(nova-vm-setup\): `([^`]+)`/m)?.[1];
   if (!llat) throw new Error(`no nova-vm-setup token in ${CFG.creds}`);
-  const [conf, entries, appInfo, os] = await ws([{ type: "get_config" }, { type: "config_entries/get", domain: "demo" },
-    { type: "supervisor/api", endpoint: `/addons/${CFG.app}/info`, method: "get" }, { type: "supervisor/api", endpoint: "/os/info", method: "get" }]);
-  const ok = isQemu && conf.location_name === CFG.location && conf.version === CFG.haVersion && os?.version === CFG.osVersion && conf.time_zone === "Europe/Berlin" && entries?.length > 0 && Boolean(appInfo?.version);
-  check("p", "HAOS VM is the throwaway one", ok, `127.0.0.1:8123 owner ${isQemu ? "QEMU" : "NOT QEMU"}, creds token ok, location "${conf.location_name}", ${conf.time_zone}, HA ${conf.version}, HAOS ${os?.version ?? "?"}, demo entry ${entries?.length ? "yes" : "NO"}, App ${appInfo?.version ?? "missing"} ${appInfo?.state ?? ""}${ok ? "" : `; expected HA ${CFG.haVersion}, HAOS ${CFG.osVersion} (after a deliberate VM update set VM_LANE_HA_VERSION / VM_LANE_HAOS_VERSION)`}`);
+  // A cold-booted VM answers HA before the Supervisor, the App and the serial helper (#1311):
+  // wait for them, at most 5 min, saying what for; after that the row below fails and names it.
+  let conf, entries, appInfo, os, waiting;
+  const t0 = Date.now();
+  do {
+    waiting = "";
+    try {
+      [conf, entries, appInfo, os] = await ws([{ type: "get_config" }, { type: "config_entries/get", domain: "demo" },
+        { type: "supervisor/api", endpoint: `/addons/${CFG.app}/info`, method: "get" }, { type: "supervisor/api", endpoint: "/os/info", method: "get" }]);
+    } catch (err) { waiting = `the Supervisor API (${err.message.slice(0, 80)})`; }
+    if (!waiting && !os?.version) waiting = "the Supervisor's /os/info";
+    else if (!waiting && appInfo?.state !== "started") waiting = `the App to start (${appInfo?.state ?? "no App info"})`;
+    else if (!waiting) try { host("true", 15); } catch { waiting = "the VM's serial helper"; }
+    if (waiting && Date.now() - t0 < 300_000) { say(`setup: waiting for ${waiting}`); await sleep(10_000); } else break;
+  } while (waiting);
+  conf ??= {};
+  const ok = !waiting && isQemu && conf.location_name === CFG.location && conf.version === CFG.haVersion && os?.version === CFG.osVersion && conf.time_zone === "Europe/Berlin" && entries?.length > 0 && Boolean(appInfo?.version);
+  check("p", "HAOS VM is the throwaway one", ok, `127.0.0.1:8123 owner ${isQemu ? "QEMU" : "NOT QEMU"}, creds token ok, location "${conf.location_name}", ${conf.time_zone}, HA ${conf.version}, HAOS ${os?.version ?? "?"}, demo entry ${entries?.length ? "yes" : "NO"}, App ${appInfo?.version ?? "missing"} ${appInfo?.state ?? ""}${waiting ? `; still waiting for ${waiting} after 5 min` : ""}${ok ? "" : `; expected HA ${CFG.haVersion}, HAOS ${CFG.osVersion} (after a deliberate VM update set VM_LANE_HA_VERSION / VM_LANE_HAOS_VERSION)`}`);
   return ok ? appInfo : null;
 }
 const host = (cmd, t = 60) => execFileSync("python3", [join(TOOLS, "haos/sh.py"), cmd, String(t)], { encoding: "utf8", timeout: (t + 15) * 1000 });
+// App 0.13.33 (#1298) keeps computers an administrator connected under roleCheckedDevices and
+// writes that key on every save. The hash reads devices and roleCheckedDevices as one list sorted
+// by id, so a pure format change passes; a changed, added or removed device, or a changed TLS key,
+// still fails. A changed hash logs the top-level keys and device ids that differ (names only, no
+// values). The serial read goes up to 3 times (45 s each); a failure names the end of its output.
+let lastRegistry = null;
 function registryHash() {
   if (!/^[a-z0-9_]+$/.test(CFG.app)) throw new Error("invalid VM App slug");
-  const script = 'const fs=require("node:fs"),crypto=require("node:crypto"); const data=JSON.parse(fs.readFileSync("/data/device-registry.json","utf8")); data.devices=data.devices.filter(d=>d.clientInstallId!=="nova-app-gate"); for(const device of data.devices)delete device.lastUsedAtMs; const sorted=(v)=>Array.isArray(v)?v.map(sorted):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted(v[k])])):v; console.log(crypto.createHash("sha256").update(JSON.stringify(sorted(data))).update(fs.readFileSync("/data/tls-key.pem")).digest("hex"));';
-  const output = host(`docker exec app_${CFG.app} node -e '${script}'`, 15);
-  const hash = output.match(/^([0-9a-f]{64})\s/m)?.[1];
-  if (!hash) throw new Error("cannot hash the throwaway App registry through its serial helper");
+  const script = 'const f=require("node:fs"),c=require("node:crypto"),H=x=>c.createHash("sha256").update(x),S=v=>Array.isArray(v)?v.map(S):v&&typeof v=="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,S(v[k])])):v,j=v=>JSON.stringify(S(v)),h=v=>H(j(v)).digest("hex").slice(0,8),d=JSON.parse(f.readFileSync("/data/device-registry.json","utf8")),t=f.readFileSync("/data/tls-key.pem"),a=[...d.devices||[],...d.roleCheckedDevices||[]].filter(x=>x.clientInstallId!="nova-app-gate");for(const x of a)delete x.lastUsedAtMs;a.sort((x,y)=>x.deviceId<y.deviceId?-1:1);d.devices=a;delete d.roleCheckedDevices;console.log(H(j(d)).update(t).digest("hex"));const T={};for(const k in d)if(k!="devices")T[k]=h(d[k]);console.log("SUMMARY "+JSON.stringify({T,t:h(t.toString("base64")),D:Object.fromEntries(a.map(x=>[x.deviceId,h(x)]))}))';
+  let output = "", hash;
+  for (let i = 1; i <= 3 && !hash; i++) {
+    try { output = host(`docker exec app_${CFG.app} node -e '${script}'`, 45); } catch (err) { output = String(err.stdout ?? err.message); }
+    hash = output.match(/^([0-9a-f]{64})\s/m)?.[1];
+    if (!hash) say(`registry hash read ${i}/3 got no hash`);
+  }
+  if (!hash) throw new Error(`cannot hash the throwaway App registry through its serial helper (output end: ${JSON.stringify(output.slice(-200))})`);
+  let summary = null;
+  try { summary = JSON.parse(output.match(/^SUMMARY (.*)$/m)?.[1] ?? "null"); } catch { summary = null; }
+  if (lastRegistry && lastRegistry.hash !== hash) {
+    const a = lastRegistry.summary, b = summary;
+    if (!a || !b) say("registry hash changed; no summary to compare");
+    else {
+      const keys = [...new Set([...Object.keys(a.T), ...Object.keys(b.T)])].filter((k) => a.T[k] !== b.T[k]);
+      const ids = [...new Set([...Object.keys(a.D), ...Object.keys(b.D)])];
+      const changed = ids.filter((id) => id in a.D && id in b.D && a.D[id] !== b.D[id]);
+      const added = ids.filter((id) => !(id in a.D)), removed = ids.filter((id) => !(id in b.D));
+      say(`registry hash changed since the previous read: top-level keys [${keys.join(", ")}], devices changed [${changed.join(", ")}], added [${added.join(", ")}], removed [${removed.join(", ")}], TLS key ${a.t === b.t ? "same" : "CHANGED"}`);
+    }
+  }
+  lastRegistry = { hash, summary };
   return hash;
 }
 
@@ -528,8 +566,29 @@ async function ubuntuRun(stable) {
 
 // The guided App update row (guided-update.mjs) in its own throwaway HOME, while the store
 // offers the preview and the stable App still runs (appPreview's beforeUpdate).
+// After the Supervisor restart and after the in-place install, wait at most 3 min until HA's
+// forward and the NOVA ingress page answer; a page still failing after that keeps the App's log
+// in the work dir and stops.
+async function laneReady(label) {
+  const t0 = Date.now();
+  let last = "";
+  while (Date.now() - t0 < 180_000) {
+    try {
+      const r = await haApi("/api/");
+      if (!r.ok) throw new Error(`HA forward HTTP ${r.status}`);
+      await (await nova()).html();
+      say(`${label}: HA forward and NOVA ingress answered after ${Math.round((Date.now() - t0) / 1000)} s`);
+      return true;
+    } catch (err) { last = err.message; }
+    await sleep(5000);
+  }
+  try { writeFileSync(join(WORK, "app-not-ready.log"), host(`docker logs --tail 400 app_${CFG.app} 2>&1`, 60)); } catch (err) { say(`App log not kept: ${err.message}`); }
+  throw new Error(`${label}: not ready after 180 s (${last}); App log in ${join(WORK, "app-not-ready.log")}`);
+}
+
 async function guidedRow(preview) {
   const S = "a";
+  await laneReady("after the Supervisor restart");
   if (box) {
     const ready = await box.start();
     if (!check(S, "Linux container: no LAN, the HAOS VM's forwards reachable", ready.ok, ready.detail)) return;
@@ -578,7 +637,7 @@ try {
   start = snapshot;
   if (appBranch) {
     preview = appPreview({ repo: REPO, app: CFG.app, fetch, sup, host, page: async () => (await nova()).html(), registryHash, check, sleep,
-      imageCheck: (v) => execFileSync("bash", [join(ROOT, "scripts/release/verify-app-image.sh"), v], { encoding: "utf8", timeout: 120_000 }), beforeUpdate: guidedRow });
+      ready: laneReady, imageCheck: (v) => execFileSync("bash", [join(ROOT, "scripts/release/verify-app-image.sh"), v], { encoding: "utf8", timeout: 120_000 }), beforeUpdate: guidedRow });
     if (!(await preview.install(appBranch, snapshot.registry))) throw new Error("App preview failed; no lane runs");
   } else row("a", GUIDED_ROW, "SKIP", "no --app-branch: Home Assistant offers the lane's stable App no newer one");
   if (stopping || !(await appVersion(appBranch ? await sup(`/addons/${CFG.app}/info`) : appInfo))) throw new Error("preflight failed or interrupted");
@@ -602,6 +661,8 @@ try {
 
 // ---- cleanup: leave the VMs as found -----------------------------------------------------------
 cleaning = true;
+// The App's own log, before the restore replaces the App: the work dir keeps it when a row failed.
+try { writeFileSync(join(WORK, "app.log"), host(`docker logs --timestamps --tail 3000 app_${CFG.app} 2>&1`, 90)); } catch (err) { say(`App log not kept: ${err.message}`); }
 if (preview) {
   try { await preview.restoreStore(); } catch (err) { row("c", "store back on main", "FAIL", `${err.message}; run ha store repair ${CFG.app.split("_")[0]} and restart the Supervisor`); }
 }
