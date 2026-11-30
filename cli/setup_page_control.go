@@ -129,7 +129,10 @@ func (f *setupFlow) pageControl() int {
 	} else if f.pageRerunning && f.cfg.Cloud.ready() && f.cfg.RoutePolicy == routePolicyAutomatic {
 		ctl.Link = "on" // the fallback this row offers; other routes stay with `ha-nova server route`
 	}
-	chatOrigin := func() string { return chatAppsLinkOrigin(f.cfg, linkOrigin(), originWhy) } // as `ha-nova chat-apps`
+	chatOrigin := func() string { // as `ha-nova chat-apps`
+		local := linkOrigin()
+		return chatAppsLinkOrigin(f.cfg, local, originWhy)
+	}
 	var chat chatAppsOffer
 	chatOK := false
 	readChat := func() *setupPageChat { // also on the row's Check again

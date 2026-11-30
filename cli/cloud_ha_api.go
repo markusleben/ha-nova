@@ -62,6 +62,8 @@ type HAIngressSession struct {
 var supervisorIngressEntryPattern = regexp.MustCompile(`^/api/hassio_ingress/[A-Za-z0-9_-]{32,256}$`)
 var supervisorIngressSessionPattern = regexp.MustCompile(`^[a-f0-9]{128}$`)
 
+var certificateStatusWord = regexp.MustCompile(`^[a-z_]{1,40}$`)
+
 func (c *HAWebSocketClient) CurrentUser(ctx context.Context) (HACurrentUser, error) {
 	var user HACurrentUser
 	err := c.Call(ctx, "auth/current_user", nil, &user)
@@ -149,7 +151,11 @@ func (status HACloudStatus) ValidateForOrigin(origin CloudOrigin) error {
 	case !status.Prefs.RemoteEnabled || !status.RemoteConnected:
 		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link remote access", nil)
 	case status.RemoteCertificateStatus != "ready":
-		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link certificate status "+strconv.Quote(status.RemoteCertificateStatus), nil)
+		named := status.RemoteCertificateStatus
+		if !certificateStatusWord.MatchString(named) {
+			named = "unknown"
+		}
+		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link certificate status "+strconv.Quote(named), nil)
 	case domain != origin.CanonicalHost || status.RemoteCertificate == nil:
 		return newCloudError(CloudErrCloudNotReady, "validate Home Assistant Link domain", nil)
 	}

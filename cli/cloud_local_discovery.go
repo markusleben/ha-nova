@@ -13,9 +13,10 @@ import (
 
 const cloudLocalDiscoveryMaxBytes = 256 << 10
 
-// errLinkOff: Home Assistant's cloud/status says Link remote access can't be
-// used now (signed out, no subscription, turned off, or not connected).
-var errLinkOff = errors.New("Home Assistant Link remote access is off or not connected")
+// errLinkOff: Home Assistant's cloud/status answered, and its Link remote
+// access can't be used now (signed out, no subscription, off, not
+// connected, or its certificate or address doesn't check out).
+var errLinkOff = errors.New("Home Assistant Link remote access isn't ready")
 
 type cloudLocalDiscovery struct {
 	Origin          CloudOrigin
@@ -80,11 +81,8 @@ func discoverCloudFromLocalRelay(ctx context.Context, cfg runtimeConfig) (cloudL
 		return cloudLocalDiscovery{}, err
 	}
 	origin, err := cloudLinkOrigin(ctx, status)
-	if err != nil && (!status.LoggedIn || !status.ActiveSubscription || !status.Prefs.RemoteEnabled || !status.RemoteConnected) {
-		return cloudLocalDiscovery{}, fmt.Errorf("%w: %w", errLinkOff, err)
-	}
 	if err != nil {
-		return cloudLocalDiscovery{}, err
+		return cloudLocalDiscovery{}, fmt.Errorf("%w: %w", errLinkOff, err)
 	}
 	return cloudLocalDiscovery{
 		Origin:          origin,

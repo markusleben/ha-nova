@@ -124,9 +124,8 @@ func replaceLocalCloudDiscoveryTransport(
 	}
 }
 
-// A read that fails, or finds anything but remote access off, keeps the
-// saved Link address (chat-apps status names why); only Home Assistant
-// saying remote access is off or not connected leaves none.
+// A read that fails keeps the saved Link address (chat-apps status names
+// why); Home Assistant answering that Link isn't ready leaves none.
 func TestLinkOriginKeepsSavedAddressUnlessLinkIsOff(t *testing.T) {
 	const credential = "hanova-dev-v1.AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
 	const domain = "example123.ui.nabu.casa"
@@ -142,7 +141,8 @@ func TestLinkOriginKeepsSavedAddressUnlessLinkIsOff(t *testing.T) {
 	}{
 		{"remote access off", status(false, true, "ready"), http.StatusOK, true, "remote access"},
 		{"not connected", status(true, false, "ready"), http.StatusOK, true, "remote access"},
-		{"certificate validating", status(true, true, "validating"), http.StatusOK, false, `certificate status "validating"`},
+		{"certificate validating", status(true, true, "validating"), http.StatusOK, true, `certificate status "validating"`},
+		{"certificate status not a word", status(true, true, "x y"), http.StatusOK, true, `certificate status "unknown"`},
 		{"relay error", `{"ok":false,"error":{"code":"UPSTREAM_WS_ERROR","message":"x"}}`, http.StatusBadGateway, false, "HTTP 502"},
 	} {
 		relay := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
