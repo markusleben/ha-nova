@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [Relay 0.13.36] - 2026-11-30
+
+### Added
+- A repair or setup dialog can take one confirmation. A computer may send a flow start together with the forms it fills in (`steps`); this App's safety check rates the start and every declared form together, so one approval covers the dialog. `/health` advertises `flows: 1`.
+
+### Changed
+- Chat apps get HA NOVA 0.37.0: the known forms of a repair or setup dialog share one OK, and naming a waiting Homematic(IP) Local device shows only a preview. An update plan checks again, after the OK, which device its update belongs to.
+
+### Fixed
+- Chat apps: the first call right after this App restarts no longer stops on a passing read failure. HA NOVA reads once more when time allows; if that read fails too, the call still stops and says why.
+
+### Security
+- A declared form passes without its own approval only when the computer (or the standalone container's token) that started the dialog sends it, it is the next declared form for the form Home Assistant shows, its body is exactly the declared one, and no other form of that dialog is still waiting for its answer. Any other request on the dialog ends that binding, and so does a restart; each such case asks again. The bindings live in memory only, at most 64 starts and 64 dialogs.
+
+### Upgrade notes
+- Computers on HA NOVA 0.37.0 ask you to update this App. Update this App first, then each computer.
+- Going back to an older App: a computer then refuses a plan with declared forms before anything is sent (`FLOW_STEPS_NEED_APP_UPDATE`), and each form asks on its own again.
+
 ## [Relay 0.13.34] - 2026-11-26
 
 ### Changed
