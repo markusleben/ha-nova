@@ -284,15 +284,25 @@ func (b *chatBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer func() { b.toolsHintDone(userPaths.CacheDir, srv.toolsHinted) }()
 	}
 	// Stateless: a legacy client's revision comes from the header (none:
-	// the newest legacy one); 2026-07-28 requests carry their own _meta.
-	switch version := r.Header.Get("Mcp-Protocol-Version"); {
+	// the newest legacy one); 2026-07-28 requests carry their own _meta and
+	// follow that revision's HTTP rules (mcp_serve_modern.go).
+	version := r.Header.Get("Mcp-Protocol-Version")
+	switch {
 	case version == "":
 		srv.legacy = mcpLegacyVersions[0]
 	case slices.Contains(mcpLegacyVersions, version):
 		srv.legacy = version
 	case version != mcpModernVersion:
-		refuse(http.StatusBadRequest, "unsupported MCP-Protocol-Version")
+		status = http.StatusBadRequest
+		writeRPCError(w, body, status, &rpcError{Code: rpcUnsupportedProto, Message: "Unsupported protocol version",
+			Data: map[string]any{"supported": append([]string{mcpModernVersion}, mcpLegacyVersions...), "requested": version}})
 		return
+	default:
+		if why := headerMismatch(r.Header, body); why != "" {
+			status = http.StatusBadRequest
+			writeRPCError(w, body, status, &rpcError{Code: rpcHeaderMismatch, Message: why})
+			return
+		}
 	}
 	srv.handle(body)
 	if out.Len() == 0 { // a notification or a response: nothing to answer
@@ -300,7 +310,11 @@ func (b *chatBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		return
 	}
+	if version == mcpModernVersion {
+		status = modernStatus(out.Bytes())
+	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
 	_, _ = w.Write(bytes.TrimRight(out.Bytes(), "\n"))
 }
 
@@ -328,6 +342,12 @@ func (b *chatBridge) authenticate(r *http.Request) (string, int, string) {
 // Only after the secret and the user header passed (the request came
 // through the integration for a signed-in user).
 func refuseRPC(w http.ResponseWriter, body []byte, code int, message string) {
+	writeRPCError(w, body, code, &rpcError{Code: -32001, Message: message})
+}
+
+// writeRPCError answers with status and a JSON-RPC error carrying the
+// request's id (null when it has none a client could match).
+func writeRPCError(w http.ResponseWriter, body []byte, status int, rpcErr *rpcError) {
 	var request struct {
 		ID json.RawMessage `json:"id"`
 	}
@@ -335,9 +355,9 @@ func refuseRPC(w http.ResponseWriter, body []byte, code int, message string) {
 	if json.Unmarshal(body, &request) == nil && len(request.ID) > 0 && (request.ID[0] == '"' || request.ID[0] == '-' || request.ID[0] >= '0' && request.ID[0] <= '9') {
 		id = request.ID // a JSON-RPC id is a string or a number
 	}
-	answer, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32001, "message": message}})
+	answer, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "error": rpcErr})
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
+	w.WriteHeader(status)
 	_, _ = w.Write(answer)
 }
 
