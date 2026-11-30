@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 )
@@ -27,11 +29,8 @@ func runTypedGuidedRelayUpdate(paths runtimePaths, route *relayUpdateRoute, cand
 		fmt.Fprintln(out, guidedHomeChanged)
 		return false
 	}
-	for round := 0; ; round++ {
-		args, ok := askTypedGuidedRelayUpdate(planned, in, out)
-		if !ok {
-			return false
-		}
+	args, ok := askTypedGuidedRelayUpdate(planned, in, out)
+	for round := 0; ok; round++ {
 		current, _ := route.candidate()
 		if !current.updateAvailable() || !current.guidedInstallReady() || !current.samePreview(candidate) {
 			fmt.Fprintln(out, "The update changed, or HA NOVA couldn't check it again. Nothing was installed. Run the check again.")
@@ -42,8 +41,12 @@ func runTypedGuidedRelayUpdate(paths runtimePaths, route *relayUpdateRoute, cand
 		case applied.env.Error != nil && applied.env.Error.Code == "CONFIRM_WAITING": // the ask outlived even the full wait: nothing was sent
 			fmt.Fprintf(out, "Nobody confirmed in time. Nothing was installed.\n%s\n", relayUpdateManualPath)
 			return false
+		case applied.code != "" && applied.env.Error != nil && applied.env.Error.Code == "CONFIRM_CODE": // the App drew a chat code: typed back here, to that very ask (MAR-332)
+			args, ok = askGuidedRelayCode(planned, applied.code, in, out)
+			continue
 		case applied.exit == verbExitConfirmation && round == 0: // the window couldn't open: its new plan asks on the phone or with a code
 			planned = applied
+			args, ok = askTypedGuidedRelayUpdate(planned, in, out)
 			continue
 		case applied.exit == verbExitDrift:
 			fmt.Fprintln(out, guidedHomeChanged)
@@ -60,6 +63,7 @@ func runTypedGuidedRelayUpdate(paths runtimePaths, route *relayUpdateRoute, cand
 		fmt.Fprintln(out, "The NOVA App update started, with a backup first. The App restarts while it installs.")
 		return finishGuidedRelayUpdate(paths, route, current, out)
 	}
+	return false
 }
 
 const guidedHomeChanged = "Something in your home changed since HA NOVA checked the update. Nothing was installed. Run the check again."
@@ -75,7 +79,8 @@ func askTypedGuidedRelayUpdate(planned guidedVerbResult, in *bufio.Reader, out i
 	}
 	const lead = "This update needs your confirmation first, the same way an unlock does:"
 	if plan.Channel != channelChat {
-		fmt.Fprintf(out, "%s\n%s\n", lead, planned.env.Say)
+		say, _ := guidedCodeAsk(planned.env.Say) // the chat's words for the App's code: it shows here once apply asks
+		fmt.Fprintf(out, "%s\n%s\n", lead, say)
 		return []string{"--plan", plan.ID, "--wait"}, true
 	}
 	head, lang, found := sayCodeHead(planned.env.Say, plan.Code)
@@ -85,18 +90,49 @@ func askTypedGuidedRelayUpdate(planned guidedVerbResult, in *bufio.Reader, out i
 	}
 	head = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(head), sayChatNote(lang))) // the AI's note: nobody else reads this terminal
 	fmt.Fprintf(out, "%s\n%s\n%s %s\n", lead, head, sayCodeLead(lang), plan.Code)
+	return promptGuidedRelayCode(plan.ID, in, out)
+}
+
+// askGuidedRelayCode: the App answered the plan's ask with a chat code. Its
+// say is written for a chat (the AI sees the code too); here the person who
+// runs the update reads it and types it back, and apply --confirm sends it
+// to that ask, where only the App's answer approves.
+func askGuidedRelayCode(planned guidedVerbResult, code string, in *bufio.Reader, out io.Writer) ([]string, bool) {
+	plan := planned.env.Plan
+	if plan == nil || !planIDPattern.MatchString(plan.ID) {
+		fmt.Fprintf(out, "HA NOVA couldn't prepare the confirmation, so it installs nothing.\n%s\n", relayUpdateManualPath)
+		return nil, false
+	}
+	_, lang := guidedCodeAsk(planned.env.Say)
+	fmt.Fprintf(out, "%s %s\n", sayCodeLead(lang), code)
+	return promptGuidedRelayCode(plan.ID, in, out)
+}
+
+// guidedCodeAsk: a plan's say without its closing line that promises the
+// App's chat code, and that line's language ("en" when it has none).
+func guidedCodeAsk(say string) (head, lang string) {
+	for _, lang := range slices.Sorted(maps.Keys(confirmCatalogs)) {
+		if head, found := strings.CutSuffix(say, confirmT(lang, "say.relay_code_ask")); found {
+			return strings.TrimSpace(head), lang
+		}
+	}
+	return say, "en"
+}
+
+func promptGuidedRelayCode(planID string, in *bufio.Reader, out io.Writer) ([]string, bool) {
 	code, err := promptLineFromReader(in, out, "Code (Enter skips)", "")
 	if err != nil || strings.TrimSpace(code) == "" {
 		fmt.Fprintln(out, "Nothing was installed.")
 		return nil, false
 	}
-	return []string{"--plan", plan.ID, "--confirm", code}, true
+	return []string{"--plan", planID, "--confirm", code}, true
 }
 
 // guidedVerbResult is one verb's exit code and JSON envelope.
 type guidedVerbResult struct {
 	exit int
 	env  verbEnvelope
+	code string // the chat code the App drew for apply's ask (verbCall.shownCode)
 }
 
 // why: the verb's own words for what stopped it.
@@ -118,6 +154,7 @@ func runGuidedVerb(paths runtimePaths, progress io.Writer, verb func(*verbCall, 
 	now := time.Now()
 	call := &verbCall{out: &envelope, err: progress, start: now, deadline: now.Add(cliCheckBudget), server: activeServerProfile(), terminal: true}
 	result := guidedVerbResult{exit: verb(call, paths, args)}
+	result.code = call.shownCode
 	_ = json.Unmarshal([]byte(envelope.String()), &result.env) // unreadable: no plan and no error, so nothing goes on
 	return result
 }
