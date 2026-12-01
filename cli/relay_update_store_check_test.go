@@ -40,6 +40,11 @@ func fakeHARelay(t *testing.T, f *fakeHA) *httptest.Server {
 
 func serveFakeHA(w http.ResponseWriter, r *http.Request, f *fakeHA, payload map[string]any) {
 	data := f.reply(r, strings.TrimPrefix(r.URL.Path, "/"), payload)
+	if answer, isStatus := data.(fakeRelayStatus); isStatus {
+		w.WriteHeader(answer.status)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": map[string]any{"code": answer.code, "message": answer.message}})
+		return
+	}
 	if failure, isFailure := data.(fakeRelayFailure); isFailure {
 		w.WriteHeader(http.StatusBadGateway)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": map[string]any{"code": failure.code, "message": failure.message}})

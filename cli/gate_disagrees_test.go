@@ -72,6 +72,22 @@ func TestGateDisagreesNamesUnreadRegistry(t *testing.T) {
 	}
 }
 
+// Rolled back to an App whose gate still previews a device removal (before
+// 0.38), the removal fails closed: this computer holds it, the App doesn't,
+// so nothing is sent.
+func TestDeviceRemovalOnAnOlderGateSendsNothing(t *testing.T) {
+	g := &fakeGate{notNeeded: true}
+	h := gatedHarness(t, newFakeHA(), g)
+	plan := h.plan("zha.remove", "--set", "ieee=00:0d:6f:00:0a:90:69:e7")
+	if plan.Tier != "typed" {
+		t.Fatalf("tier %s reasons %+v", plan.Tier, plan.Reasons)
+	}
+	exit, env := h.run(runApplyCommand, "--plan", plan.Plan.ID)
+	if _, _, sends := g.snapshot(); exit != verbExitRefused || env.Error == nil || env.Error.Code != "GATE_DISAGREES" || len(sends) != 0 || len(h.posts()) != 0 {
+		t.Fatalf("exit %d %+v sends %+v posts %+v", exit, env.Error, sends, h.posts())
+	}
+}
+
 // Through apply, the App's version comes from the ask's own answer: an
 // older App is told to update, though apply asks before any other read.
 func TestGateDisagreesThroughApplyNamesOlderApp(t *testing.T) {

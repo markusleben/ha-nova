@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Runs the published v0.31.0 Linux binary's update check against the body
-# GoReleaser publishes for v0.37.0 (.goreleaser.yml's stable release header
+# GoReleaser publishes for v0.38.0 (.goreleaser.yml's stable release header
 # and footer), served as api.github.com's latest release, and requires the
-# Mac re-pair warning as its headline and first action item (0.32 spec §5.1):
-# the 0.31 CLI already installed can't learn a new pre-update check, so its
-# own notice must carry the warning. Disposable CI runners only: it points
-# api.github.com at this machine for the run.
+# Mac re-pair warning as its first action item (0.32 spec §5.1): the 0.31 CLI
+# already installed can't learn a new pre-update check. From 0.38 the text
+# notice's headline, which the 0.31 agent repeats, names the release's first
+# new feature instead, so that Mac learns about the re-pair from the first
+# command after the update (spec line superseded). Disposable CI
+# runners only: it points api.github.com at this machine for the run.
 set -euo pipefail
 
 warning="Updating a Mac from 0.31? HA NOVA asks you to pair it again once."
@@ -45,10 +47,10 @@ def block(key):
 header = block("header")
 if not header.startswith("{{ if .Prerelease }}") or header.count("{{ else }}") != 1 or not header.rstrip().endswith("{{ end }}"):
     sys.exit("release.header isn't {{ if .Prerelease }}…{{ else }}…{{ end }}")
-stable = header.split("{{ else }}", 1)[1].rstrip()[: -len("{{ end }}")].replace("{{ .Tag }}", "v0.37.0")
+stable = header.split("{{ else }}", 1)[1].rstrip()[: -len("{{ end }}")].replace("{{ .Tag }}", "v0.38.0")
 if "{{" in stable or "## New Features" not in stable:
     sys.exit("the stable release header has a template this proof can't render, or no New Features section")
-print(json.dumps({"tag_name": "v0.37.0", "html_url": "https://github.com/markusleben/ha-nova/releases/tag/v0.37.0",
+print(json.dumps({"tag_name": "v0.38.0", "html_url": "https://github.com/markusleben/ha-nova/releases/tag/v0.38.0",
                   "body": stable + "\n" + block("footer"), "published_at": "2026-11-23T00:00:00Z", "assets": []}))
 PY
 sudo python3 - "$tmp" <<'PY' &
@@ -89,9 +91,9 @@ old_cli() {
     "$tmp/ha-nova-linux-amd64" "$@"
 }
 text="$(old_cli text check-update --quiet 2>&1 || true)"
-if ! grep -qF "New: $warning" <<<"$text"; then
+if ! grep -qF "HA NOVA 0.38.0 is ready" <<<"$text" || ! grep -qxF "New: HA NOVA can plan everyday calls faster on large homes." <<<"$text"; then
   printf '%s\n' "$text" >&2
-  echo "v0.31.0's update notice doesn't lead with the Mac re-pair warning." >&2
+  echo "v0.31.0's update notice should name 0.38.0 and lead with the release's first new feature." >&2
   exit 1
 fi
 json="$(old_cli json check-update --json)"
@@ -102,4 +104,4 @@ sys.exit(0 if h and h[0]["text"].startswith(sys.argv[2]) else 1)' "$json" "$warn
   echo "v0.31.0's release_highlights don't lead with the Mac re-pair warning as an action item." >&2
   exit 1
 fi
-echo "v0.31.0 shows the Mac re-pair warning as its headline and first action item."
+echo "v0.31.0 shows the Mac re-pair warning as its first action item."

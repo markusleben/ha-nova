@@ -22,6 +22,9 @@ func (s *relaySession) gateCodeShown(plan *gateConfirm, opened gateOpened, reqs 
 		s.gateCancel(opened.AskID) // nothing could join it
 		return gateStop("refused", "CONFIRM_UNAVAILABLE", "HA NOVA couldn't keep the step's ask on this computer ("+err.Error()+"); nothing was sent", gateNext[""])
 	}
+	if s.call != nil && s.call.terminal {
+		s.call.shownCode = opened.Code
+	}
 	seconds := max(0, int(time.Until(time.UnixMilli(opened.ExpiresAt)).Seconds()))
 	return &verbFailure{exit: verbExitConfirmation, status: "waiting_for_approval", code: "CONFIRM_CODE", cause: errNothingSent,
 		say:     confirmT(plan.lang, "say.relay_code", "count", len(reqs), "code", opened.Code, "seconds", seconds),
