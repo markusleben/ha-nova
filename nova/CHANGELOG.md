@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [Relay 0.13.37] - 2026-12-01
+
+### Changed
+- Chat apps get HA NOVA 0.38.0: removing or unpairing a device through its integration (for example `zha.remove` or `homekit.unpair`) asks like a delete, and requests that use the 2026-07-28 connection rules get error statuses and header checks.
+- This App's safety check rates removing or unpairing a device with HA NOVA 0.38's rules (`DEVICE_REMOVAL`), so it needs a person's confirmation.
+- Raw reads are cleaned of secrets row by row: only rows that may hold one go through the full redaction, so large answers such as the entity registry reach the safety check sooner. The answers are the same as before.
+
+### Upgrade notes
+- Computers on HA NOVA 0.38.0 ask you to update this App. Update this App first, then each computer.
+- Going back to an older App: a 0.38 computer refuses to remove or unpair a device before anything is sent (`GATE_DISAGREES`), because the older safety check doesn't ask for it. Everything else keeps working.
+
 ## [Relay 0.13.36] - 2026-11-30
 
 ### Added
