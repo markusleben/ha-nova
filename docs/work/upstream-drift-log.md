@@ -332,3 +332,64 @@ standing recheck stay here.
 - Next screen: on `2026.12.0` stable (due about 2026-12-02/03) before
   the test bed pin moves, or before the next release cycle, whichever
   comes first. Re-check that `supervisor/api` stays administrator-only.
+
+## 2026-12-01 — pre-release screen (v0.38.0 cycle): HA 2026.12.0 beta 3 + developer blog + HACS + Supervisor
+
+- Window screened: Core releases after `2026.12.0b2` (one: `2026.12.0b3`
+  of 2026-11-30; `2026.12.0` stable is not out yet, the stable channel
+  still lists Core `2026.11.3` and Supervisor `2026.11.0`, the beta
+  channel Core `2026.12.0b3` and Supervisor `2026.11.1`);
+  contributors.home-assistant.io/blog after 2026-11-25 (no new post);
+  HACS releases after `2.0.5` (none); Supervisor releases after
+  `2026.11.1` (none).
+- No skill-relevant hit. The `b2...b3` release notes list integration
+  fixes and bumps only. The WS and REST shapes pinned in `skills/**/*.md`
+  (`config/*` registry reads and writes, `repairs/*`, `supervisor/api`,
+  the config, options, subentries and repairs flow routes) are not
+  touched. Items worth knowing, none pinned: application credentials in
+  use can no longer be deleted (`application_credentials`; not pinned in
+  `skills/**` or `cli/*.go`), Schlage PIN code actions need an
+  administrator (integration services), MCP OAuth2 gains PKCE and a
+  resource indicator (client side), Z-Wave, Matter and ZHA fixes and
+  bumps (ZHA `2.5.1`).
+- Carry-over from the `b2` screen: `supervisor/api` stays
+  administrator-only in `b3` (`hassio/websocket_api.py` unchanged in the
+  `b2...b3` file list); the stable-day re-check stays open.
+- The 0.38 train (`a7a4d6dd..HEAD`: #1339 update menu and App chat code,
+  #1341 background entity-registry read and lazy redaction in the gate
+  worker, #1343 device removal and unpair typed) adds no WS command or
+  REST route to `skills/` (its one skill edit is two rows in
+  `skills/ha-nova/confirmed-actions.md`). New upstream surface in `cli/`
+  is classification only, all present in `2026.12.0b3`:
+  - `cli/tier_rules.go` types the services `zha.remove`,
+    `xiaomi_aqara.remove_device`, `guardian.unpair_sensor`,
+    `homekit.unpair`, `homekit.reset_accessory`,
+    `insteon.delete_all_link`, `deconz.remove_orphaned_entries`, and
+    `unifi.remove_clients` as `DEVICE_REMOVAL`; each is in the
+    integration's `services.yaml` at `2026.12.0b3`.
+  - Test fixtures (`cli/gate_verdict_test.go`, refused by the raw
+    allowlist) name WS `zwave_js/remove_node`,
+    `zwave_js/remove_failed_node`, `matter/remove_matter_fabric` (all
+    registered in `2026.12.0b3`; Matter's with `require_admin`) and
+    `config/device_registry/remove_config_entry`.
+  - Not a hit, watch: `config/device_registry/remove_config_entry` has
+    been deprecated since stable `2026.11` (logs a deprecation; removal
+    in 2027.9, `config/device_registry/remove` is the replacement). The
+    skills pin only `config/device_registry/remove`
+    (`skills/organize/SKILL.md:106`); the old name appears only as a
+    refused fixture, so removal later changes nothing shipped.
+  - `config/entity_registry/list` (background read, #1341) and
+    `config_entries/get` are existing, unchanged commands.
+- Source checked: [Core releases (API listing)](https://api.github.com/repos/home-assistant/core/releases?per_page=8),
+  [2026.12.0b3 release notes](https://github.com/home-assistant/core/releases/tag/2026.12.0b3),
+  the [2026.12.0b2...2026.12.0b3 compare](https://github.com/home-assistant/core/compare/2026.12.0b2...2026.12.0b3),
+  [contributors blog](https://contributors.home-assistant.io/blog/),
+  [HACS releases](https://github.com/hacs/integration/releases),
+  [Supervisor releases](https://github.com/home-assistant/supervisor/releases),
+  the [stable](https://version.home-assistant.io/stable.json) and
+  [beta](https://version.home-assistant.io/beta.json) channels; Core
+  `2026.12.0b3` `config/device_registry.py`, `zwave_js/api.py`,
+  `matter/api.py` and the `services.yaml` of the eight integrations above.
+- Next screen: on `2026.12.0` stable (not out as of 2026-12-01) before the
+  test bed pin moves, or before the next release cycle. Re-check that
+  `supervisor/api` stays administrator-only.

@@ -38,6 +38,25 @@ profile; start the required fresh client session before switching profiles so
 each profile receives its own Relay update check.
 Retired pre-v0.20 Gemini/Antigravity paths require one `ha-nova setup` run.
 
+## Updating From an Older Version
+
+These points stay true for every later release, so the release notes don't repeat them.
+
+- **Update the NOVA App and HA NOVA together.** Since 0.32, HA NOVA refuses a change it would ask for but the App wouldn't, and an older App still asks for one a newer HA NOVA wouldn't. Update both, then retry.
+- **Coming from 0.31 on a Mac:** HA NOVA asks you to pair this computer again once. The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server. On a Mac that used Home Assistant Link, macOS then asks for your password once per old sign-in so HA NOVA can sign the old version out of Link: choose "Allow", not "Always Allow".
+- **A computer paired before 0.32** pairs again once to confirm with one click. Until then, its window only waits.
+- **A computer connected with an administrator's code** works only while that person stays an administrator (0.36). For a computer connected before 0.36, revoke it on the NOVA page and connect it again. Going back to a NOVA App older than 0.13.34 disconnects the computers an administrator connected after the update.
+- **Some saved plans need a fresh preview after updating.** Plan the change again and review the new preview before you confirm.
+- **The standalone container connects with its token only.** It logs no six-digit code, and `ha-nova setup` asks for its token (`RELAY_AUTH_TOKEN`). The NOVA Relay App still pairs with a code. Details: [relay-container.md](relay-container.md).
+
+Trade-offs that came with earlier releases and still hold:
+
+- **One-click confirming trusts that computer.** On Windows and Linux, any program running as you could confirm without a click. A key kept in a file trusts every program running as you, and that computer then never confirms in its window; a Mac's Keychain key is never copied into the file.
+- **The chat code** is seen by your AI assistant too, and HA NOVA can't tell who typed it; so can any program using this computer's key. It works where your AI runs `ha-nova apply`; other routes, and a later step of the same change, ask on the phone or the NOVA page.
+- **Now and then an everyday call asks for your OK.** When Home Assistant answers a read with nothing, or more listeners for calls appear while HA NOVA plans one, like a dashboard opening, the plan asks. A listener HA NOVA can't name on the logbook's events doesn't make a call ask.
+- **Thermostat checks:** near a thermostat's heater, an automation whose trigger picks its entity with a live template still makes calls ask, and the plan names it. YAML thermostat checks need the NOVA App's file access on; restart Home Assistant to load edited YAML.
+- **Renaming an entity id stops what uses the old id until it is updated.** HA NOVA names those automations, scripts, and dashboards first and offers to update them right after: say yes to keep them working.
+
 ## Two Independent Version Lines
 
 | Track | File | Scope | Bumped when |
