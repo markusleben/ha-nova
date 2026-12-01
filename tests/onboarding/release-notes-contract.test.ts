@@ -54,19 +54,21 @@ describe("release notes contract", () => {
     // No MCP tool text changed in 0.38, so ChatGPT needs no Refresh.
     expect(stableNotes).not.toContain("chatgpt.com/plugins");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Everyday calls plan faster on large homes\.\*\*/);
-    // A 0.31 Mac that skipped 0.32 still re-pairs once: its CLI's JSON shows the first What To Watch bullet as the action item its agent reads before updating (0.32 spec §5.1, headline dropped in 0.38); cli/release_digest_mac_repair_test.go proves it.
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*HA NOVA can plan everyday calls faster on large homes\.\*\*/);
+    // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
     // 0.38: typed device removal (#1343) and its fail-closed refusal on an older App's safety check (TestDeviceRemovalOnAnOlderGateSendsNothing).
     expect(stableNotes).toContain("**Removing or unpairing a device now asks like a delete.**");
-    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or removing a device stops.** With an older NOVA App, HA NOVA refuses to remove or unpair a device and sends nothing.");
+    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or removing a device stops.** An older NOVA App's safety check doesn't ask for removals, so HA NOVA refuses them there and sends nothing.");
     // 0.38: the guided App update takes the App's chat code (#1339, MAR-332).
     expect(stableNotes).toContain("**The guided NOVA App update works with the chat code.**");
     // Fixes: Enter in kitty-protocol terminals (#1339, MAR-348), the Link address reason and saved fallback (#1337).
-    expect(stableNotes).toContain("**Enter works in the update menu in Ghostty, kitty, WezTerm, and similar terminals.**");
+    expect(stableNotes).toContain("**Enter works in the update menu in more terminals.**");
     expect(stableNotes).toContain("**`ha-nova chat-apps status` says why it found no address for Claude and ChatGPT.**");
-    // Earlier releases' standing trade-offs live in the update guide, not the notes.
+    // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
+    expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");
+    expect(updateGuide).toContain("## Updating From an Older Version");
     for (const carryover of ["RELAY_AUTH_TOKEN", "Always Allow", "0.13.34", "logbook", "A key kept in a file"]) {
       expect(stableNotes).not.toContain(carryover);
       expect(updateGuide).toContain(carryover);

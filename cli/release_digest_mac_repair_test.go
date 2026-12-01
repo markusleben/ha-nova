@@ -8,12 +8,12 @@ import (
 )
 
 // The 0.31 CLI already on a Mac can't learn new update checks, so the
-// release notes it reads (the latest stable's) carry the re-pair warning
-// where its agent reads them before updating: the JSON action item (first
+// release notes it reads (the latest stable's) carry the re-pair warning as
+// the JSON action item (first
 // What To Watch item). From 0.38 the headline (first new feature) names what
-// is new in the release instead, so the 0.31 text notice no longer leads with
-// the warning; a Mac updated from that notice learns it from the first command
-// after the update (0.32 spec §5.1, known limit). cli/release.go and
+// is new in the release instead, so neither the 0.31 text notice nor the 0.31
+// agent, which repeats its New: line, warns before updating; the Mac learns it
+// from the first command after the update (0.32 spec §5.1, superseded). cli/release.go and
 // cli/release_digest.go are unchanged since v0.31.0, so this is the 0.31 logic,
 // run on the body GoReleaser publishes for a stable tag: .goreleaser.yml's
 // release header and footer. scripts/release/prove-old-cli-digest.sh runs the
@@ -24,8 +24,9 @@ func TestMacRepairWarningLeadsTheOldCLIUpdateNotice(t *testing.T) {
 	if len(highlights) == 0 || highlights[0].Kind != releaseHighlightKindAction || !strings.HasPrefix(highlights[0].Text, warning) {
 		t.Fatalf("first action item %+v, want it to start with %q", highlights, warning)
 	}
-	if got := releaseHeadline(highlights); got == "" || got == warning {
-		t.Fatalf("headline %q, want the release's first new feature", got)
+	const headline = "HA NOVA can plan everyday calls faster on large homes."
+	if got := releaseHeadline(highlights); got != headline {
+		t.Fatalf("headline %q, want the release's first new feature %q", got, headline)
 	}
 }
 

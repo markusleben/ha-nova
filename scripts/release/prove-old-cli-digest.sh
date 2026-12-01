@@ -3,9 +3,10 @@
 # GoReleaser publishes for v0.38.0 (.goreleaser.yml's stable release header
 # and footer), served as api.github.com's latest release, and requires the
 # Mac re-pair warning as its first action item (0.32 spec §5.1): the 0.31 CLI
-# already installed can't learn a new pre-update check, so the JSON its agent
-# reads before updating must carry the warning. From 0.38 the text notice's
-# headline names the release's first new feature instead. Disposable CI
+# already installed can't learn a new pre-update check. From 0.38 the text
+# notice's headline, which the 0.31 agent repeats, names the release's first
+# new feature instead, so that Mac learns about the re-pair from the first
+# command after the update (spec line superseded). Disposable CI
 # runners only: it points api.github.com at this machine for the run.
 set -euo pipefail
 
@@ -90,7 +91,7 @@ old_cli() {
     "$tmp/ha-nova-linux-amd64" "$@"
 }
 text="$(old_cli text check-update --quiet 2>&1 || true)"
-if ! grep -qF "HA NOVA 0.38.0 is ready" <<<"$text" || grep -qF "New: $warning" <<<"$text"; then
+if ! grep -qF "HA NOVA 0.38.0 is ready" <<<"$text" || ! grep -qxF "New: HA NOVA can plan everyday calls faster on large homes." <<<"$text"; then
   printf '%s\n' "$text" >&2
   echo "v0.31.0's update notice should name 0.38.0 and lead with the release's first new feature." >&2
   exit 1

@@ -355,10 +355,13 @@ standing recheck stay here.
 - Carry-over from the `b2` screen: `supervisor/api` stays
   administrator-only in `b3` (`hassio/websocket_api.py` unchanged in the
   `b2...b3` file list); the stable-day re-check stays open.
-- The 0.38 train (`a7a4d6dd..HEAD`: #1339 update menu and App chat code,
+- The 0.38 train (`v0.37.0..origin/release/0.38`: #1336 chat protocol
+  status codes and header checks, #1337 Link address reason reusing the
+  existing `cloud/status` read, #1339 update menu and App chat code,
   #1341 background entity-registry read and lazy redaction in the gate
   worker, #1343 device removal and unpair typed) adds no WS command or
-  REST route to `skills/` (its one skill edit is two rows in
+  REST route to `skills/`; #1336 changes HA NOVA's own chat endpoint, not
+  a pinned Home Assistant route (its one skill edit is two rows in
   `skills/ha-nova/confirmed-actions.md`). New upstream surface in `cli/`
   is classification only, all present in `2026.12.0b3`:
   - `cli/tier_rules.go` types the services `zha.remove`,
