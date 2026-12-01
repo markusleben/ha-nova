@@ -78,37 +78,22 @@ release:
 
     ## New Features
 
-    - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** It's one Home Assistant sign-in, about a minute (with Home Assistant Link at home, a second one for Link). Run `ha-nova setup` when HA NOVA says so.
-    - **The known forms of a repair or setup dialog can share one OK.** When your AI knows them and you gave every value, it plans them as one change. Naming a waiting Homematic(IP) Local device now shows only a preview.
-    - **A late OK no longer needs a second try.** HA NOVA on your computer now waits as long as the question on the phone, the NOVA page, or in the window stays open.
+    - **HA NOVA can plan everyday calls faster on large homes.** Turning on a lamp in a home with thousands of entities can take less time, at home and over Home Assistant Link.
+    - **Removing or unpairing a device now asks like a delete.** For a Zigbee device in ZHA or a HomeKit pairing, you confirm it where HA NOVA asks: the window, the NOVA page, or your phone. Before, a preview was enough.
+    - **The guided NOVA App update works with the chat code.** If the owner turned on the chat code for this computer, `ha-nova update` lets you type the App's code in the terminal. Before, it stopped.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **One OK for a dialog's forms needs the new NOVA App.** With an older App, confirm each form on its own when asked.
-    - **While a change waits for your OK, your AI on your computer waits with it.** Answer or cancel the question to go on sooner.
-    - **A computer connected with an administrator's code now works only while that person stays an administrator.** For a computer connected before 0.36, revoke it on the NOVA page and connect it again.
-    - **Going back to a NOVA App older than 0.13.34 disconnects the computers an administrator connected after the update.** Connect them again; one connected on the older App isn't checked until you connect it again on 0.36.
-    - **Now and then an everyday call asks for your OK.** When Home Assistant answers a read with nothing, or more listeners for calls appear while HA NOVA plans one, like a dashboard opening, the plan asks.
-    - **Renaming an entity id stops what uses the old id until it is updated.** HA NOVA names those automations, scripts, and dashboards first and offers to update them right after: say yes to keep them working.
-    - **Some saved plans need a fresh preview after updating.** Plan the change again and review the new preview before you confirm.
-    - **Near a thermostat's heater, an automation whose trigger picks its entity with a live template still makes calls ask.** The plan names that automation.
-    - **The standalone container connects with its token only.** It no longer logs a six-digit code at startup, and `ha-nova setup` asks for its token (`RELAY_AUTH_TOKEN`). The NOVA Relay App still pairs as before.
-    - **YAML thermostat checks need the NOVA App's file access on.** Where HA NOVA can't verify one or its heater, calls still ask and the plan names it; restart Home Assistant to load edited YAML.
-    - **On a Mac that used Home Assistant Link, setup signs the old version out of Link.** macOS asks for your password once per old sign-in: choose "Allow", not "Always Allow".
-    - **A computer paired before 0.32 pairs again once to confirm with one click.** Until then, its window only waits.
-    - **One-click confirming trusts that computer.** On Windows and Linux, any program running as you could confirm without a click.
-    - **Your AI assistant sees the chat code too, and HA NOVA can't tell who typed it.** So can any program using this computer's key. Use a private chat only you can write in; a linked phone is safer.
-    - **The chat code needs the new App and HA NOVA, and works where your AI runs `ha-nova apply`.** Other routes, and a later step of the same change, ask on the phone or the NOVA page.
-    - **Update the NOVA App and HA NOVA together.** HA NOVA 0.32 refuses a change it would ask for but the new App wouldn't; the old App still asks for one the new HA NOVA wouldn't. Update both, then retry.
-    - **A listener HA NOVA can't name on the logbook's events no longer makes a call ask.** A logbook view is one. A custom integration or an outside script that answers device calls with calls of its own isn't followed.
-    - **A key kept in a file trusts every program running as you.** Any of them can read it, and this computer then never confirms in its window. A Mac's Keychain key is never copied into the file.
+    - **Update the NOVA App with HA NOVA, or removing a device stops.** An older NOVA App's safety check doesn't ask for removals, so HA NOVA refuses them there and sends nothing. Update the App, then try again.
+
+    Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 
     ## Bug Fixes
 
-    - **After your OK, HA NOVA checks again which device an update is for.** If it changed since the preview, nothing is installed.
-    - **When `ha-nova update` updates the NOVA App, it waits as long as the question on your phone, the window, or the NOVA page stays open.**
-    - **The first call right after the NOVA App restarts no longer stops on a passing read failure.** HA NOVA reads once more when time allows; if that read fails too, the call still stops and says why.
+    - **Enter works in the update menu in more terminals.** In some, "Update the NOVA App now?" needed several presses.
+    - **`ha-nova chat-apps status` says why it found no address for Claude and ChatGPT.** If it can't read Home Assistant Link at home, it uses the Link address saved at setup, if there is one.
+    - **Chat apps that use the newest connection rules can tell when HA NOVA turns a request down.**
 
     Stable install commands are release-pinned for this tag.
 

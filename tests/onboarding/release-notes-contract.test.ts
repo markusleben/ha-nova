@@ -8,6 +8,7 @@ describe("release notes contract", () => {
   const privacy = readFileSync("PRIVACY.md", "utf8");
   const safety = readFileSync("docs/reference/safety.md", "utf8");
   const clientIntegration = readFileSync("docs/reference/client-integration.md", "utf8");
+  const updateGuide = readFileSync("docs/reference/update-guide.md", "utf8");
   const stableNotes = goreleaser
     .split("{{ else }}", 2)[1]
     ?.split("Stable install commands are release-pinned", 1)[0];
@@ -38,7 +39,7 @@ describe("release notes contract", () => {
     expect(goreleaser).not.toContain("winget");
   });
 
-  it("keeps v0.37.0 release-facing wording aligned to the shipped stack", () => {
+  it("keeps v0.38.0 release-facing wording aligned to the shipped stack", () => {
     const relayVersion = /^version:\s*"([^"]+)"\s*$/m.exec(readFileSync("nova/config.yaml", "utf8"))?.[1] ?? "";
     // Any App version the notes name is the App in nova/config.yaml: the App promote PR's `npm run bump -- --relay` sets both.
     const notedApps = [...(stableNotes ?? "").matchAll(/NOVA (?:Relay |App to )(\d+\.\d+\.\d+)/g)];
@@ -46,49 +47,32 @@ describe("release notes contract", () => {
     for (const [, noted] of notedApps) {
       expect(noted, "notes name the shipped NOVA Relay version").toBe(relayVersion);
     }
-    // The role check on a computer an administrator connected (MAR-170) runs in the App, and the App's check runs the bundled CLI, so the App update leads.
+    // The App's safety check runs the bundled CLI (typed removals, #1343; lazy redaction, #1341), so the App update leads.
     expect(stableNotes).toMatch(/^\*\*Update the NOVA App to \d+\.\d+\.\d+\.\*\* Much of this release runs in the App, so update it and HA NOVA on every computer together\./);
     expect(stableNotes).toContain("Settings > Apps > NOVA Relay > Update");
     expect(stableNotes).toContain("Then run `ha-nova update` on each computer.");
-    // No MCP tool text changed in 0.37, so ChatGPT needs no Refresh.
+    // No MCP tool text changed in 0.38, so ChatGPT needs no Refresh.
     expect(stableNotes).not.toContain("chatgpt.com/plugins");
-    // A 0.31 Mac that skipped 0.32 still re-pairs once, and its CLI's notice shows the first New Features bullet and its JSON the first action item (0.32 spec §5.1); cli/release_digest_mac_repair_test.go proves it.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
+    // The update notice's headline is the first New Features bullet, so it names what is new in this release.
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*HA NOVA can plan everyday calls faster on large homes\.\*\*/);
+    // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
-    expect(stableNotes).toContain('choose "Allow", not "Always Allow"');
-    // 0.37: one confirmation per dialog (#1325, #1329; only the reviewed Homematic(IP) Local row drops to a preview) and an apply that waits the ask's whole life (#1324, #1326, #1328).
-    expect(stableNotes).toContain("**The known forms of a repair or setup dialog can share one OK.**");
-    expect(stableNotes).toContain("Naming a waiting Homematic(IP) Local device now shows only a preview.");
-    expect(stableNotes).toContain("**A late OK no longer needs a second try.**");
-    // A gated App without flows refuses a plan with steps (FLOW_STEPS_NEED_APP_UPDATE), so the skill plans each form alone.
-    expect(stableNotes).toContain("**One OK for a dialog's forms needs the new NOVA App.**");
-    expect(stableNotes).toContain("**While a change waits for your OK, your AI on your computer waits with it.**");
-    expect(stableNotes).toContain("**Renaming an entity id stops what uses the old id until it is updated.**");
-    // Role loss (MAR-170, #1298): computers connected before 0.36 keep access until reconnected, and an App rollback disconnects the new ones.
-    expect(stableNotes).toContain("**A computer connected with an administrator's code now works only while that person stays an administrator.**");
-    expect(stableNotes).toContain("For a computer connected before 0.36, revoke it on the NOVA page and connect it again.");
-    expect(stableNotes).toContain("**Going back to a NOVA App older than 0.13.34 disconnects the computers an administrator connected after the update.**");
-    // Empty answers and the listener recheck fail closed (MAR-272, #1299).
-    expect(stableNotes).toContain("**Now and then an everyday call asks for your OK.**");
-    // The plan hash changed (#1288): a plan made before the update asks for a fresh preview.
-    expect(stableNotes).toContain("**Some saved plans need a fresh preview after updating.**");
-    // A live-template trigger still asks, and the plan names it (#1286, decision A).
-    expect(stableNotes).toContain("**Near a thermostat's heater, an automation whose trigger picks its entity with a live template still makes calls ask.**");
-    // The standalone container's token-only pairing (R10, #1263) is a behavior change a container user must know.
-    expect(stableNotes).toContain("**The standalone container connects with its token only.**");
-    expect(stableNotes).toContain("RELAY_AUTH_TOKEN");
-    // Earlier trade-offs still reach a computer that updates straight from 0.31 to 0.35.
-    expect(stableNotes).toContain("**YAML thermostat checks need the NOVA App's file access on.**");
-    expect(stableNotes).toContain("**A computer paired before 0.32 pairs again once to confirm with one click.**");
-    expect(stableNotes).toContain("**One-click confirming trusts that computer.** On Windows and Linux, any program running as you could confirm without a click.");
-    expect(stableNotes).toContain("**Your AI assistant sees the chat code too, and HA NOVA can't tell who typed it.**");
-    expect(stableNotes).toContain("**The chat code needs the new App and HA NOVA, and works where your AI runs `ha-nova apply`.**");
-    expect(stableNotes).toContain("**Update the NOVA App and HA NOVA together.** HA NOVA 0.32 refuses a change it would ask for but the new App wouldn't");
-    expect(stableNotes).toContain("**A listener HA NOVA can't name on the logbook's events no longer makes a call ask.**");
-    expect(stableNotes).toContain("**A key kept in a file trusts every program running as you.**");
-    // Fixes: update plans bind their device (#1328), the guided App update waits the whole ask (#1328).
-    expect(stableNotes).toContain("**After your OK, HA NOVA checks again which device an update is for.**");
-    expect(stableNotes).toContain("**When `ha-nova update` updates the NOVA App, it waits as long as the question on your phone, the window, or the NOVA page stays open.**");
+    expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
+    // 0.38: typed device removal (#1343) and its fail-closed refusal on an older App's safety check (TestDeviceRemovalOnAnOlderGateSendsNothing).
+    expect(stableNotes).toContain("**Removing or unpairing a device now asks like a delete.**");
+    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or removing a device stops.** An older NOVA App's safety check doesn't ask for removals, so HA NOVA refuses them there and sends nothing.");
+    // 0.38: the guided App update takes the App's chat code (#1339, MAR-332).
+    expect(stableNotes).toContain("**The guided NOVA App update works with the chat code.**");
+    // Fixes: Enter in kitty-protocol terminals (#1339, MAR-348), the Link address reason and saved fallback (#1337).
+    expect(stableNotes).toContain("**Enter works in the update menu in more terminals.**");
+    expect(stableNotes).toContain("**`ha-nova chat-apps status` says why it found no address for Claude and ChatGPT.**");
+    // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
+    expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");
+    expect(updateGuide).toContain("## Updating From an Older Version");
+    for (const carryover of ["RELAY_AUTH_TOKEN", "Always Allow", "0.13.34", "logbook", "A key kept in a file"]) {
+      expect(stableNotes).not.toContain(carryover);
+      expect(updateGuide).toContain(carryover);
+    }
     // Chat apps are named as such; the MCP adapter itself stays unadvertised.
     expect(stableNotes).not.toMatch(/mcp/i);
   });
