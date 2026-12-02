@@ -1,0 +1,154 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// Opening and closing a Zigbee network from chat (docs/work/2026-11-30-radio-pairing-spec.md,
+// D1, D2, D5 option A): ZHA's zha.permit and Zigbee2MQTT's permit_join
+// request, each in one strict shape. Opening is a preview, closing ordinary;
+// an automation a join can set off that reaches a typed action makes either
+// typed (joinListeners). Install codes stay in the Home Assistant UI.
+
+// zigbeePermitTopic: Zigbee2MQTT's permit_join request on the default base
+// topic. Any other topic or request keeps the mqtt.publish rule (typed).
+const zigbeePermitTopic = zigbeeBridge + "permit_join"
+
+var ieeePattern = regexp.MustCompile(`^([0-9a-fA-F]{2}:){7}[0-9a-fA-F]{2}$`)
+
+// zigbeePermit: the stack a call opens or closes, and for how many seconds
+// (0 closes); ok is false for anything outside the strict shape: zha.permit
+// with a whole duration 0-254 and an ieee only while opening; mqtt.publish
+// of a JSON object {"time": 0-254} (a "device" name only while opening) to
+// the permit_join topic, retain absent or false, no other field.
+func zigbeePermit(service string, data map[string]any) (stack string, seconds int, ok bool) {
+	whole := func(v any) (int, bool) {
+		n, isNumber := v.(float64)
+		return int(n), isNumber && n >= 0 && n <= 254 && n == math.Trunc(n)
+	}
+	only := func(m map[string]any, keys ...string) bool {
+		for key := range m {
+			if !slices.Contains(keys, key) {
+				return false
+			}
+		}
+		return true
+	}
+	switch service {
+	case "zha.permit":
+		seconds, timed := whole(data["duration"])
+		ieee, via := data["ieee"]
+		text, _ := ieee.(string)
+		return "zha", seconds, timed && only(data, "duration", "ieee") && (!via || seconds > 0 && ieeePattern.MatchString(text))
+	case "mqtt.publish":
+		payload, isText := data["payload"].(string)
+		retain, retained := data["retain"]
+		var body map[string]any
+		if data["topic"] != zigbeePermitTopic || !isText || retained && retain != false || !only(data, "topic", "payload", "retain") ||
+			gateDuplicateKeys([]byte(payload)) || json.Unmarshal([]byte(payload), &body) != nil || body == nil {
+			return "", 0, false
+		}
+		seconds, timed := whole(body["time"])
+		device, via := body["device"]
+		name, _ := device.(string)
+		named := strings.TrimSpace(name) != "" && len([]rune(name)) <= 60
+		return "zigbee2mqtt", seconds, timed && only(body, "time", "device") && (!via || seconds > 0 && named)
+	}
+	return "", 0, false
+}
+
+// canonicalPermitJoin: a direct permit_join call's payload as the one JSON
+// text sent, shown, and hashed (a --set object, spaces, key order); a
+// payload that doesn't parse, or names a key twice, stays as given for
+// validate to refuse.
+func canonicalPermitJoin(service string, data map[string]any) {
+	if service != "mqtt.publish" || data["topic"] != zigbeePermitTopic {
+		return
+	}
+	body, _ := data["payload"].(map[string]any)
+	if text, isText := data["payload"].(string); isText && !gateDuplicateKeys([]byte(text)) {
+		_ = json.Unmarshal([]byte(text), &body)
+	}
+	if body != nil {
+		canonical, _ := json.Marshal(body)
+		data["payload"] = string(canonical)
+	}
+}
+
+// installCodeKeys: zha.permit fields that carry a device's install code (a
+// secret: whoever holds it can add the device); staticRefusal sends them to
+// the Home Assistant UI until the plan file can keep a secret (phase 2).
+var installCodeKeys = []string{"install_code", "qr_code", "source_ieee"}
+
+// zigbeePermitInvalid: why a direct call can't open or close a Zigbee
+// network as asked; nil for every other call, and for an install code,
+// which staticRefusal answers.
+func zigbeePermitInvalid(req planCallRequest) error {
+	if req.Service == "zha.permit" && slices.ContainsFunc(installCodeKeys, func(key string) bool { _, set := req.Data[key]; return set }) {
+		return nil
+	}
+	_, _, ok := zigbeePermit(req.Service, req.Data)
+	targeted := len(req.EntityIDs) > 0 || req.Match != "" || req.Area != "" || req.Device != ""
+	switch {
+	case req.Service == "zha.permit" && (!ok || targeted):
+		return fmt.Errorf("zha.permit takes only duration, a whole number of seconds from 1 to 254 (0 closes the network), and while opening an ieee (xx:xx:xx:xx:xx:xx:xx:xx) of the router to join through; no targets")
+	case req.Service == "mqtt.publish" && req.Data["topic"] == zigbeePermitTopic && (!ok || targeted):
+		return fmt.Errorf(`a permit_join request takes only topic and payload {"time": <whole seconds 1-254, 0 closes>} with an optional "device" (a router's name) while opening; no retain, qos, or other field`)
+	}
+	return nil
+}
+
+// joinEvents: what opening or closing a network, and a device that joins,
+// fires on the event bus for automations. ZHA adds zha_event (a new device's
+// first commands); Zigbee2MQTT publishes on its own topics and on the MQTT
+// discovery prefix instead.
+var joinEvents = map[string][]string{
+	"zha":         {"device_registry_updated", "entity_registry_updated", "state_changed", "zha_event"},
+	"zigbee2mqtt": {"device_registry_updated", "entity_registry_updated", "state_changed"},
+}
+
+// joinListeners classifies every automation a join can set off as a
+// consumer: each enabled automation's event trigger on joinEvents, and for
+// Zigbee2MQTT each MQTT trigger that can match a bridge, device, or
+// discovery topic. A running wait on them is a gap. Home Assistant's own
+// listeners on these events outnumber any automation, so the live count
+// isn't compared (known limit: a listener outside automations and the
+// consumer managers is not seen); an unreadable census is typed.
+func (e *tierEngine) joinListeners(stack string) {
+	table := e.listenerTable()
+	if table == nil {
+		return
+	}
+	for _, t := range joinEvents[stack] {
+		if table.waits[t] || table.waits[""] {
+			e.gap(reasonListener, "", viaListenerScan, t+": a running wait_for_trigger listens")
+		}
+		for _, hit := range table.hits[t] {
+			e.consumer(hit.automation, "event:"+t, "", 1, nil)
+		}
+	}
+	if stack != "zigbee2mqtt" {
+		return
+	}
+	if table.waits[mqttWait] {
+		e.gap(reasonListener, "", viaListenerScan, "a running wait_for_trigger listens to MQTT")
+	}
+	for _, hit := range table.mqtt {
+		if zigbeeTopic(hit.topic) {
+			e.consumer(hit.automation, "mqtt:"+hit.topic, "", 1, nil)
+		}
+	}
+}
+
+// zigbeeTopic: an MQTT trigger's topic filter can match a Zigbee2MQTT topic
+// (zigbee2mqtt/...) or an MQTT discovery topic (homeassistant/...); a
+// templated or empty filter may match anything.
+func zigbeeTopic(filter string) bool {
+	first, _, _ := strings.Cut(filter, "/")
+	return isTemplated(filter) || first == "" || first == "+" || first == "#" || first == "zigbee2mqtt" || first == "homeassistant"
+}

@@ -134,10 +134,20 @@ func (e *tierEngine) ownedChecks(id, eff, via string, depth int, level tierLevel
 
 // targetless: a call without entities (classifyTargetless). Every
 // shopping_list service fires shopping_list_updated, so its listeners are
-// classified too.
+// classified too. Opening or closing a Zigbee network classifies what a
+// join can set off (joinListeners): opening is a preview, closing ordinary;
+// a zha.permit outside the strict shape (stored in a script) stays a
+// preview, a permit_join publish outside it stays typed (mqtt.publish).
 func (e *tierEngine) targetless(service string, data map[string]any) (tierLevel, string) {
 	if domain, _ := splitID(service); domain == "shopping_list" {
 		e.checkEvents("shopping_list_updated", "")
+	}
+	if stack, seconds, ok := zigbeePermit(service, data); ok || service == "zha.permit" {
+		e.joinListeners(stack)
+		if ok && seconds == 0 {
+			return tierOrdinary, ""
+		}
+		return tierPreview, reasonZigbeeJoin
 	}
 	if level, code, ok := e.configReloadTier(service, data); ok {
 		return level, code

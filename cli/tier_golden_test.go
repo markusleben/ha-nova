@@ -338,7 +338,7 @@ func TestDeviceRemovalServicesAreTyped(t *testing.T) {
 			},
 			args: []string{"button.press", "button.hall_sensor_unpair"}, exit: 3, tier: "typed", reasons: []string{reasonDestructiveButton}},
 		tierCase{name: "opening the Zigbee network stays a preview",
-			args: []string{"zha.permit", "--set", "duration=60"}, exit: 3, tier: "preview", reasons: []string{reasonIntegrationSvc}, absent: []string{reasonDeviceRemoval}},
+			args: []string{"zha.permit", "--set", "duration=60"}, exit: 3, tier: "preview", reasons: []string{reasonZigbeeJoin}, absent: []string{reasonDeviceRemoval}},
 	)
 	runTierCases(t, cases)
 }

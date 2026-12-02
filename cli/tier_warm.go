@@ -124,7 +124,7 @@ func (e *tierEngine) recheckListeners() {
 		e.readFailed("", viaListenerScan, "event listeners before sealing")
 		return
 	}
-	for _, t := range []string{"call_service", "automation_triggered", "script_started", "state_changed"} {
+	for _, t := range []string{"call_service", "automation_triggered", "script_started", "state_changed", "device_registry_updated", "entity_registry_updated", "zha_event"} {
 		if now[t] > e.events[t] {
 			e.gap(reasonListener, "", viaListenerScan, fmt.Sprintf("%s: %d listeners at the census, %d before sealing", t, e.events[t], now[t]))
 		}

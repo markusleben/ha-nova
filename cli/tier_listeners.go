@@ -22,13 +22,18 @@ type listenerHit struct {
 	filter                   map[string]any // the trigger's event_data
 	entity                   string         // the entity_id its event_data provably names (literalEntity)
 	literal                  bool
+	topic                    string // an MQTT trigger's topic filter (joinListeners)
 }
 
 type listenerTable struct {
 	counts map[string]int
 	hits   map[string][]listenerHit
-	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one
+	mqtt   []listenerHit   // every MQTT trigger: no bus listener, so never counted
+	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one, mqttWait for an MQTT one
 }
+
+// mqttWait: the waits key of a wait_for_trigger on an MQTT topic.
+const mqttWait = "(mqtt)"
 
 // checkEvents compares enumerated automation listeners with the live count
 // for one event type (or every type under a "timer." prefix). Listeners
@@ -195,6 +200,11 @@ func (e *tierEngine) listenerTable() *listenerTable {
 			continue
 		}
 		for _, trigger := range flattenTriggers(firstPresent(cfg, "triggers", "trigger")) {
+			if firstPresent(trigger, "trigger", "platform") == "mqtt" {
+				topic, _ := trigger["topic"].(string)
+				table.mqtt = append(table.mqtt, listenerHit{automation: row.entityID, topic: topic})
+				continue
+			}
 			if firstPresent(trigger, "trigger", "platform") != "event" {
 				continue
 			}
@@ -315,6 +325,10 @@ func collectWaits(node any, waits map[string]bool) {
 		}
 	case map[string]any:
 		for _, trigger := range flattenTriggers(n["wait_for_trigger"]) {
+			if firstPresent(trigger, "trigger", "platform") == "mqtt" {
+				waits[mqttWait] = true
+				continue
+			}
 			if firstPresent(trigger, "trigger", "platform") != "event" {
 				continue
 			}

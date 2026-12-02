@@ -132,6 +132,7 @@ func (req *planCallRequest) parse(positional, sets []string, dataFile string) er
 		}
 		req.Data[key] = setValue(value)
 	}
+	canonicalPermitJoin(req.Service, req.Data)
 	return req.validate()
 }
 
@@ -175,7 +176,7 @@ func (req planCallRequest) validate() error {
 			return fmt.Errorf("service data may not carry %q: pass targets as arguments, --area, or --device so the plan freezes them", key)
 		}
 	}
-	return nil
+	return zigbeePermitInvalid(req)
 }
 
 func planCall(paths runtimePaths, s *relaySession, env *verbEnvelope, req planCallRequest) error {
@@ -261,6 +262,8 @@ func staticRefusal(req planCallRequest) *tierReason {
 		return &tierReason{Code: reasonSelector, Detail: "floor_id, label_id and exclude are unsupported; name entities, an area, or a device"}
 	case code:
 		return &tierReason{Code: reasonCodeRequired, Detail: "a code never goes into a payload; finish this in the Home Assistant UI"}
+	case req.Service == "zha.permit" && slices.ContainsFunc(installCodeKeys, func(key string) bool { _, set := req.Data[key]; return set }):
+		return &tierReason{Code: reasonCodeRequired, Detail: "adding one Zigbee device by its install code or QR code isn't in HA NOVA yet; finish this in the Home Assistant UI: Settings > Devices & services > Zigbee > Add device"}
 	}
 	return nil
 }
