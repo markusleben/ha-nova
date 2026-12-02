@@ -536,4 +536,3 @@ standing recheck stay here.
   test bed pin moves, or before the next release cycle. Re-check that
   `supervisor/api` stays administrator-only, and re-read `zha.permit`,
   `mqtt.publish` and `get_automatic_entity_ids` at the stable tag.
-
