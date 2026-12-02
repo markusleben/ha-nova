@@ -575,6 +575,7 @@
   "reason.scene_unread": "HA NOVA can't see what the scene {name} changes",
   "reason.listener": "Something else may react to this that HA NOVA can't see",
   "reason.integration_service": "This runs an integration's own service, which HA NOVA can't fully check",
+  "reason.zigbee_join": "Any Zigbee device in pairing mode nearby can join until it closes",
   "reason.service_not_found": "A step calls {service}, which Home Assistant doesn't have: that step will fail when it runs",
   "reason.hacs_install": "This installs code from HACS that runs in Home Assistant",
   "reason.marketplace_install": "This installs code from the Marketplace that runs in Home Assistant",

@@ -75,6 +75,7 @@ const (
 	reasonScanFailed           = "SCAN_FAILED"
 	reasonLimitCut             = "LIMIT_CUT"
 	reasonIntegrationSvc       = "INTEGRATION_SERVICE"
+	reasonZigbeeJoin           = "ZIGBEE_JOIN"
 	reasonUserService          = "USER_AUTHORED_SERVICE"
 	reasonHelperCalls          = "HELPER_CALLS_UNREAD"
 	noteTemplates              = "TEMPLATES_NOT_CHECKABLE"

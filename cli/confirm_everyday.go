@@ -56,6 +56,16 @@ func callEveryday(lang string, s *relaySession, action planAction) *everydayLine
 		return nil
 	case action.Service == "mqtt.publish":
 		line = mqttEveryday(lang, action)
+	case action.Service == "zha.permit":
+		request := map[string]any{"time": action.Data["duration"]}
+		if ieee, via := action.Data["ieee"]; via {
+			request["device"] = ieee
+		}
+		goal, _, ok := zigbeeGoal(lang, "permit_join", request)
+		if !ok {
+			return nil
+		}
+		line = everydayLine{goal: goal, detail: detailFields(lang, "", action.Data, detailLimit)}
 	case domain == "hassio":
 		line = supervisorCallEveryday(lang, s, name, action)
 	default:
