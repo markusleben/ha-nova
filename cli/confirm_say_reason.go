@@ -114,6 +114,8 @@ func sayReason(lang string, e *tierEngine, env *verbEnvelope, plan storedPlan, r
 		return confirmT(lang, "reason.listener"), false
 	case reasonIntegrationSvc:
 		return confirmT(lang, "reason.integration_service"), false
+	case reasonZigbeeJoin:
+		return confirmT(lang, "reason.zigbee_join"), false
 	case reasonServiceNotFound:
 		return confirmT(lang, "reason.service_not_found", "service", sayText(r.Detail, true)), false
 	case reasonRawTyped:

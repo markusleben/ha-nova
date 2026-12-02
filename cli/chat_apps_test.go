@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -537,6 +538,33 @@ func TestChatAppsCommand(t *testing.T) {
 		paths, _ := setup(t, &fakeChatApp{}, chatHARead{ha: chatAppsHA{version: "2026.10.2", loaded: true, externalURL: "https://home.example.com"}}, "", "")
 		if exit, out := run(paths, "status"); exit != 0 || !strings.Contains(out, claudeConnectorLink("https://home.example.com/api/ha_nova/mcp")) {
 			t.Fatalf("status: %d %q", exit, out)
+		}
+	})
+	// #1344: after a failed Link read, the saved-Link sentence only when the saved Link address is the one shown.
+	t.Run("status after a failed Link read names the address it used", func(t *testing.T) {
+		saved := readyCloudForTransportTest()
+		for _, test := range []struct {
+			name      string
+			saved     *cloudLifecycleMetadata
+			want      string
+			savedLine bool
+		}{
+			{"saved Link", saved, strings.TrimRight(saved.Current.Origin, "/"), true},
+			{"no saved Link, Home Assistant's own address", nil, "https://home.example.com", false},
+		} {
+			paths, _ := setup(t, &fakeChatApp{}, chatHARead{ha: chatAppsHA{version: "2026.10.2", loaded: true, externalURL: "https://home.example.com"}}, "", "")
+			if test.saved != nil {
+				cfg := runtimeConfig{HAURL: "http://homeassistant.local:8123", RelayBaseURL: "http://homeassistant.local:8791", RelayInstanceID: "relay-fixed", Cloud: test.saved}
+				if err := saveConfig(paths, cfg); err != nil {
+					t.Fatal(err)
+				}
+			}
+			setupLinkRemoteOrigin = func(runtimeConfig) (string, error) { return "", errors.New("relay answered 502") }
+			exit, out := run(paths, "status")
+			if exit != 0 || !strings.Contains(out, claudeConnectorLink(test.want+"/api/ha_nova/mcp")) || !strings.Contains(out, "Details for support: relay answered 502") ||
+				strings.Contains(out, "saved when you set it up") != test.savedLine {
+				t.Fatalf("%s: %d %q", test.name, exit, out)
+			}
 		}
 	})
 	t.Run("on refuses before a sign-in", func(t *testing.T) {
