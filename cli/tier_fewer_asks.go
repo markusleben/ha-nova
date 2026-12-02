@@ -137,12 +137,14 @@ func (e *tierEngine) ownedChecks(id, eff, via string, depth int, level tierLevel
 // classified too. Opening or closing a Zigbee network classifies what a
 // join can set off (joinListeners): opening is a preview, closing ordinary;
 // a zha.permit outside the strict shape (stored in a script) stays a
-// preview, a permit_join publish outside it stays typed (mqtt.publish).
-func (e *tierEngine) targetless(service string, data map[string]any) (tierLevel, string) {
+// preview, as before. A permit_join publish is lowered only as a direct
+// call, the one route its chat level holds (Manage everything); stored in a
+// script it stays typed (mqtt.publish).
+func (e *tierEngine) targetless(service string, data map[string]any, direct bool) (tierLevel, string) {
 	if domain, _ := splitID(service); domain == "shopping_list" {
 		e.checkEvents("shopping_list_updated", "")
 	}
-	if stack, seconds, ok := zigbeePermit(service, data); ok || service == "zha.permit" {
+	if stack, seconds, ok := zigbeePermit(service, data); service == "zha.permit" || ok && direct {
 		e.joinListeners(stack)
 		if ok && seconds == 0 {
 			return tierOrdinary, ""

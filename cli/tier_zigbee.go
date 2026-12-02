@@ -49,7 +49,7 @@ func zigbeePermit(service string, data map[string]any) (stack string, seconds in
 		payload, isText := data["payload"].(string)
 		retain, retained := data["retain"]
 		var body map[string]any
-		if data["topic"] != zigbeePermitTopic || !isText || retained && retain != false || !only(data, "topic", "payload", "retain") ||
+		if data["topic"] != zigbeePermitTopic || !isText || isTemplated(payload) || retained && retain != false || !only(data, "topic", "payload", "retain") ||
 			gateDuplicateKeys([]byte(payload)) || json.Unmarshal([]byte(payload), &body) != nil || body == nil {
 			return "", 0, false
 		}
@@ -114,16 +114,19 @@ var joinEvents = map[string][]string{
 
 // joinListeners classifies every automation a join can set off as a
 // consumer: each enabled automation's event trigger on joinEvents, and for
-// Zigbee2MQTT each MQTT trigger that can match a bridge, device, or
-// discovery topic. A running wait on them is a gap. Home Assistant's own
-// listeners on these events outnumber any automation, so the live count
-// isn't compared (known limit: a listener outside automations and the
-// consumer managers is not seen); an unreadable census is typed.
+// Zigbee2MQTT every MQTT trigger (the discovery prefix is configurable, so
+// no topic is ruled out) and the consumers of the bridge's own entities
+// (its permit-join switch). A running wait on them is a gap. Home
+// Assistant's own listeners on these events outnumber any automation, so
+// the live count isn't compared, only rechecked before sealing (known
+// limit: a listener outside automations and the consumer managers is not
+// seen); an unreadable census or registry is typed.
 func (e *tierEngine) joinListeners(stack string) {
 	table := e.listenerTable()
 	if table == nil {
 		return
 	}
+	e.joined = joinEvents[stack]
 	for _, t := range joinEvents[stack] {
 		if table.waits[t] || table.waits[""] {
 			e.gap(reasonListener, "", viaListenerScan, t+": a running wait_for_trigger listens")
@@ -139,16 +142,12 @@ func (e *tierEngine) joinListeners(stack string) {
 		e.gap(reasonListener, "", viaListenerScan, "a running wait_for_trigger listens to MQTT")
 	}
 	for _, hit := range table.mqtt {
-		if zigbeeTopic(hit.topic) {
-			e.consumer(hit.automation, "mqtt:"+hit.topic, "", 1, nil)
-		}
+		e.consumer(hit.automation, "mqtt:"+hit.topic, "", 1, nil)
 	}
-}
-
-// zigbeeTopic: an MQTT trigger's topic filter can match a Zigbee2MQTT topic
-// (zigbee2mqtt/...) or an MQTT discovery topic (homeassistant/...); a
-// templated or empty filter may match anything.
-func zigbeeTopic(filter string) bool {
-	first, _, _ := strings.Cut(filter, "/")
-	return isTemplated(filter) || first == "" || first == "+" || first == "#" || first == "zigbee2mqtt" || first == "homeassistant"
+	for _, id := range e.registryIDs(func(row fullRegistryRow) bool { // Zigbee2MQTT's bridge entities: bridge_<coordinator>_<name>_zigbee2mqtt
+		unique := string(row.UniqueID)
+		return row.Platform == "mqtt" && strings.HasPrefix(unique, "bridge_") && strings.HasSuffix(unique, "_zigbee2mqtt")
+	}) {
+		e.scanConsumers(id, 0, stateDelta{})
+	}
 }

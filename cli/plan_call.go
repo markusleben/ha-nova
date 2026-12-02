@@ -115,6 +115,9 @@ func (req *planCallRequest) parse(positional, sets []string, dataFile string) er
 	}
 	if dataFile != "" {
 		raw, err := os.ReadFile(dataFile)
+		if err == nil && gateDuplicateKeys(raw) {
+			err = errors.New("a key is named twice")
+		}
 		if err == nil {
 			err = json.Unmarshal(raw, &req.Data)
 		}
@@ -129,6 +132,9 @@ func (req *planCallRequest) parse(positional, sets []string, dataFile string) er
 		key, value, ok := strings.Cut(set, "=")
 		if !ok || key == "" {
 			return fmt.Errorf("--set %q must be key=value", set)
+		}
+		if _, isObject := setValue(value).(map[string]any); isObject && gateDuplicateKeys([]byte(value)) {
+			return fmt.Errorf("--set %q names a key twice", key)
 		}
 		req.Data[key] = setValue(value)
 	}
@@ -493,7 +499,7 @@ func (e *tierEngine) evaluate(req planCallRequest, targets []verbTarget) *tierRe
 		e.visit(req.Service, "script.turn_on", req.Data, 0, "")
 	case len(targets) == 0:
 		e.calls.unknown = true
-		level, code := e.targetless(req.Service, req.Data)
+		level, code := e.targetless(req.Service, req.Data, true)
 		e.raise(level, tierReason{Code: code})
 	}
 	for _, t := range targets {

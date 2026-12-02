@@ -67,8 +67,11 @@ func TestZigbeeJoinTiers(t *testing.T) {
 		{name: "a zha_event automation leaves a Zigbee2MQTT open a preview", setup: joinUnlocks("zha_event"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "preview", reasons: []string{reasonZigbeeJoin}},
 		{name: "an unreadable automation is typed",
-			setup: func(f *fakeHA) { joinUnlocks("device_registry_updated")(f); f.fail["/api/config/automation/config/j1"] = true },
-			args:  []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed"},
+			setup: func(f *fakeHA) {
+				joinUnlocks("device_registry_updated")(f)
+				f.fail["/api/config/automation/config/j1"] = true
+			},
+			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed"},
 		{name: "a running wait on a new device is typed",
 			setup: func(f *fakeHA) {
 				f.automation("waiting", "w1", map[string]any{
@@ -97,8 +100,18 @@ func TestZigbeeJoinTiers(t *testing.T) {
 			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "an MQTT trigger on a wildcard counts", setup: mqttUnlocks("+/bridge/event"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed"},
-		{name: "an MQTT trigger elsewhere leaves the preview", setup: mqttUnlocks("garage/door/state"),
-			args: z2m(`{"time":120}`), exit: 3, tier: "preview"},
+		{name: "an MQTT trigger on any topic counts: the discovery prefix is configurable", setup: mqttUnlocks("garage/door/state"),
+			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an automation on the bridge's permit-join switch that unlocks makes the close typed", setup: func(f *fakeHA) {
+			f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "off", nil)
+			f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
+			unlocksOn("switch.zigbee2mqtt_bridge_permit_join")(f)
+		}, args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an unreadable entity registry makes a Zigbee2MQTT open typed", setup: func(f *fakeHA) { f.fail["config/entity_registry/list"] = true },
+			args: z2m(`{"time":120}`), exit: 3, tier: "typed"},
+		{name: "a script that opens Zigbee2MQTT stays typed", setup: func(f *fakeHA) {
+			f.script("pair", map[string]any{"action": "mqtt.publish", "data": map[string]any{"topic": zigbeePermitTopic, "payload": `{"time":60}`}})
+		}, args: []string{"script.turn_on", "script.pair"}, exit: 3, tier: "typed", reasons: []string{reasonOwnedTypedMember}},
 		{name: "an MQTT trigger leaves a ZHA open alone", setup: mqttUnlocks("zigbee2mqtt/#"),
 			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "preview"},
 		{name: "any other bridge request stays typed",
@@ -122,6 +135,8 @@ func TestZigbeeJoinShapeIsStrict(t *testing.T) {
 		"Zigbee2MQTT 1.x payload":    z2m(`{"value":true}`),
 		"Zigbee2MQTT time 255":       z2m(`{"time":255}`),
 		"Zigbee2MQTT unknown key":    z2m(`{"time":60,"transaction":"x"}`),
+		"Zigbee2MQTT duplicate key":  z2m(`{"time":0,"time":254}`),
+		"Zigbee2MQTT templated":      z2m(`{"time":60,"device":"{{ states('input_text.router') }}"}`),
 		"Zigbee2MQTT device closing": z2m(`{"time":0,"device":"Kitchen plug"}`),
 		"Zigbee2MQTT retained":       z2m(`{"time":60}`, "--set", "retain=true"),
 		"Zigbee2MQTT qos":            z2m(`{"time":60}`, "--set", "qos=1"),
@@ -154,9 +169,9 @@ func TestPermitJoinDuplicateKeyIsRefused(t *testing.T) {
 
 func TestPermitJoinPayloadIsCanonical(t *testing.T) {
 	for given, want := range map[any]string{
-		` { "time" : 120 } `:                               `{"time":120}`,
-		`{"time":120,"device":"Kitchen plug"}`:            `{"device":"Kitchen plug","time":120}`,
-		"{\"time\":0,\"time\":254}":                      "{\"time\":0,\"time\":254}", // left for validate to refuse
+		` { "time" : 120 } `:                   `{"time":120}`,
+		`{"time":120,"device":"Kitchen plug"}`: `{"device":"Kitchen plug","time":120}`,
+		"{\"time\":0,\"time\":254}":            "{\"time\":0,\"time\":254}", // left for validate to refuse
 	} {
 		data := map[string]any{"topic": zigbeePermitTopic, "payload": given}
 		canonicalPermitJoin("mqtt.publish", data)
