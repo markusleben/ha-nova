@@ -150,36 +150,54 @@ func (p *yamlProjection) block(m map[string]*yaml.Node) error {
 // templateDomains: the entity keys of a template block.
 var templateDomains = []string{"alarm_control_panel", "binary_sensor", "button", "cover", "event", "fan", "image", "light", "lock", "number", "select", "sensor", "switch", "update", "vacuum", "weather"}
 
-// templates adds every entity of a template block under its registry unique
-// id with what its entry and the block's triggers and variables name. An
-// entry it can't read, or one without a unique id, stays out: unread at the
-// join.
+// templates adds every entity of a template block under its domain and
+// registry unique id ("<domain>:<unique id>") with what its entry and the
+// block's triggers and variables name. A block triggered by anything but a
+// state, numeric_state, template, or clock trigger may fire on a join
+// itself (an event, MQTT, a device): dynamic. An entry it can't read, a
+// blueprint one, or one without a unique id stays out: unread at the join.
 func (p *yamlProjection) templates(m map[string]*yaml.Node, prefix string) {
 	var shared []string
 	for _, key := range []string{"triggers", "trigger", "conditions", "variables", "trigger_variables"} {
 		shared = append(shared, yamlScalars(m[key])...)
+	}
+	fires := false
+	for _, key := range []string{"triggers", "trigger"} {
+		list, err := yamlList(m[key])
+		fires = fires || err != nil
+		for _, item := range list {
+			fields, err := yamlMapping(item)
+			kind, ok := yamlString(fields["trigger"])
+			if _, set := fields["trigger"]; !set {
+				kind, ok = yamlString(fields["platform"])
+			}
+			fires = fires || err != nil || !ok || !slices.Contains([]string{"state", "numeric_state", "template", "time", "time_pattern", "homeassistant", "sun"}, kind)
+		}
 	}
 	for _, domain := range templateDomains {
 		entries, _ := yamlList(m[domain])
 		for _, entry := range entries {
 			fields, err := yamlMapping(entry)
 			uid, ok := yamlString(fields["unique_id"])
-			if err != nil || !ok || uid == "" {
+			if _, blueprint := fields["use_blueprint"]; err != nil || !ok || uid == "" || blueprint {
 				continue
 			}
 			if prefix != "" {
 				uid = prefix + "-" + uid
 			}
-			t := p.Templates[uid]
+			key := domain + ":" + uid
+			t := p.Templates[key]
 			t.Count++
 			t.IDs, t.Dynamic = templateRefs(strings.Join(append(yamlScalars(entry), shared...), "\n"))
-			p.Templates[uid] = t
+			t.Dynamic = t.Dynamic || fires
+			p.Templates[key] = t
 		}
 	}
 }
 
-// yamlScalars: every scalar under n, without its action steps (what the
-// entity does, not what it reads).
+// yamlScalars: every scalar under n, without its action steps, the
+// sequence items that name an action or service (what the entity does, not
+// what it reads).
 func yamlScalars(n *yaml.Node) []string {
 	if n == nil {
 		return nil
@@ -188,9 +206,9 @@ func yamlScalars(n *yaml.Node) []string {
 		return []string{n.Value}
 	}
 	var out []string
-	for i, child := range n.Content {
-		if n.Kind == yaml.MappingNode && i%2 == 0 && (child.Value == "action" || child.Value == "service") {
-			return nil
+	for _, child := range n.Content {
+		if n.Kind == yaml.SequenceNode && child.Kind == yaml.MappingNode && slices.ContainsFunc(child.Content, func(k *yaml.Node) bool { return k.Value == "action" || k.Value == "service" }) {
+			continue
 		}
 		out = append(out, yamlScalars(child)...)
 	}

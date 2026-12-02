@@ -60,16 +60,26 @@ func (j joinState) settle() {
 // dynamicTemplate: a template that picks entities at runtime: a whole
 // domain, a list filter, an area, device, label, or integration's
 // entities, or a state read whose id is no literal.
-var dynamicTemplate = regexp.MustCompile(`states\s*[|\[]|states\.[a-z_]+\s*([^.a-z_\s]|$)|expand\(|_entities\(|(states|is_state|state_attr|is_state_attr|has_value|state_translated)\(\s*[^'"\s]`)
+var dynamicTemplate = regexp.MustCompile(`states\s*[|\[]|states\.[a-z_]+\s*([^.a-z_\s]|$)|expand\(|_entities\(|(states|is_state|state_attr|is_state_attr|has_value|state_translated)\(\s*[^'"\s]|\|\s*(states|is_state|is_state_attr|state_attr|has_value|expand)\b|['"](states|is_state|is_state_attr|state_attr|has_value)['"]|\{%-?\s*(from|import|include)\b`)
+
+// notEntity: a dotted token that is a template variable, not an entity id.
+func notEntity(token string) bool {
+	domain, _ := splitID(token)
+	return slices.Contains([]string{"this", "trigger", "value", "wait", "repeat", "context", "variables"}, domain)
+}
 
 // templateRefs: the entity ids a template's text names, and whether it
 // picks entities at runtime.
 func templateRefs(text string) ([]string, bool) {
 	text = strings.ToLower(text)
-	ids := entityToken.FindAllString(strings.ReplaceAll(text, "states.", ""), -1)
+	ids := slices.DeleteFunc(entityToken.FindAllString(strings.ReplaceAll(text, "states.", ""), -1), notEntity)
 	slices.Sort(ids)
 	return slices.Compact(ids), dynamicTemplate.MatchString(text)
 }
+
+// derivedSources: helpers whose state follows other entities they don't
+// list in their state; one a trigger reaches counts as changed by a join.
+var derivedSources = map[string]bool{"bayesian": true, "derivative": true, "filter": true, "history_stats": true, "integration": true, "min_max": true, "statistics": true, "threshold": true, "trend": true, "universal": true, "utility_meter": true, "mold_indicator": true, "compensation": true}
 
 // templateChanges reads the templates of the template entities ids reach
 // through groups and other templates: a UI helper's options (an options
@@ -81,7 +91,7 @@ func (e *tierEngine) templateChanges(j joinState, ids []string) {
 		Domain string `json:"domain"`
 	}
 	rows, regErr := e.fullRegistry()
-	if err := e.s.wsDecode(map[string]any{"type": "entity/source"}, &sources, "the entity sources"); err != nil || regErr != nil {
+	if err := e.s.wsDecode(map[string]any{"type": "entity/source"}, &sources, "the entity sources"); err != nil || regErr != nil || len(sources) == 0 {
 		for _, id := range ids {
 			j.changes[id] = j.present[id] // which are templates is unknown
 		}
@@ -107,12 +117,13 @@ func (e *tierEngine) templateChanges(j joinState, ids []string) {
 			return refs, !dynamic
 		}
 		if proj == nil {
-			proj = &yamlProjection{Failure: yamlUnread}
-			if data, err := e.s.read(yamlHelpersEndpoint, map[string]any{}); err == nil {
-				_ = json.Unmarshal(data, proj)
+			proj = &yamlProjection{}
+			if data, err := e.s.read(yamlHelpersEndpoint, map[string]any{}); err != nil || json.Unmarshal(data, proj) != nil {
+				proj.Failure = yamlUnread
 			}
 		}
-		t, found := proj.Templates[string(row.UniqueID)]
+		domain, _ := splitID(id)
+		t, found := proj.Templates[domain+":"+string(row.UniqueID)]
 		return t.IDs, proj.Failure == "" && row.UniqueID != "" && found && t.Count == 1 && !t.Dynamic
 	}
 	seen := map[string]bool{}
@@ -122,10 +133,13 @@ func (e *tierEngine) templateChanges(j joinState, ids []string) {
 			continue
 		}
 		seen[id] = true
-		if sources[id].Domain == "template" {
+		switch source := sources[id].Domain; {
+		case source == "template":
 			refs, ok := read(id)
 			j.changes[id] = !ok
 			j.deps[id] = append(j.deps[id], refs...)
+		case derivedSources[source]: // its inputs aren't read here
+			j.changes[id] = true
 		}
 		ids = append(ids, j.deps[id]...)
 	}

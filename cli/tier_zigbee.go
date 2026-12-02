@@ -110,6 +110,10 @@ func zigbeePermitInvalid(req planCallRequest) error {
 // Assistant lowercases them.
 var entityToken = regexp.MustCompile(`[a-z_][a-z0-9_]*\.[a-z0-9_]+`)
 
+// registryToken: an entity registry id (a UI trigger names an entity by
+// it); joinListeners maps it to the entity id.
+var registryToken = regexp.MustCompile(`\b[0-9a-f]{32}\b`)
+
 // joinTokens: the entity ids a trigger other than an event or MQTT one
 // names anywhere in its fields (state, numeric_state, a device trigger's
 // entity_id, a target, a zone's person), and "" for any entity when it is
@@ -126,7 +130,7 @@ func joinTokens(trigger map[string]any) []string {
 	delete(fields, "id")
 	raw, _ := json.Marshal(rendered(fields))
 	text := strings.ToLower(string(raw))
-	ids := entityToken.FindAllString(text, -1)
+	ids := append(slices.DeleteFunc(entityToken.FindAllString(text, -1), notEntity), registryToken.FindAllString(text, -1)...)
 	if kind == "template" || strings.Contains(text, "{{") || strings.Contains(text, "{%") {
 		ids = append(ids, "")
 	}
@@ -188,17 +192,44 @@ func (e *tierEngine) joinListeners(stack string) {
 		return
 	}
 	e.joined = joinEvents[stack]
-	var reached []string
+	entityOf := map[string]string{} // registry id → entity id; a device id or one gone names no new entity
+	rows, err := e.fullRegistry()
+	for _, row := range rows {
+		entityOf[row.ID] = row.EntityID
+	}
+	resolve := func(id string) (string, bool) {
+		if len(id) != 32 || !registryToken.MatchString(id) {
+			return id, true
+		}
+		if err != nil {
+			return "", true // unread: any entity
+		}
+		entity, found := entityOf[id]
+		return entity, found
+	}
+	var hits []listenerHit
 	for _, hit := range table.joins {
+		if entity, found := resolve(hit.entity); found {
+			hits = append(hits, listenerHit{automation: hit.automation, entity: entity})
+		}
+	}
+	waits := map[string]bool{}
+	for id := range table.joinWaits {
+		if entity, found := resolve(id); found {
+			waits[entity] = true
+		}
+	}
+	var reached []string
+	for _, hit := range hits {
 		reached = append(reached, hit.entity)
 	}
-	for id := range table.joinWaits {
+	for id := range waits {
 		reached = append(reached, id)
 	}
 	slices.Sort(reached)
 	e.templateChanges(table.joinState, slices.Compact(reached))
 	var waiting []string
-	for id := range table.joinWaits {
+	for id := range waits {
 		if table.joinState.joins(id) {
 			waiting = append(waiting, cmp.Or(id, "a template"))
 		}
@@ -207,7 +238,7 @@ func (e *tierEngine) joinListeners(stack string) {
 		slices.Sort(waiting)
 		e.gap(reasonListener, "", viaListenerScan, "a running wait listens to an entity a new device can add or change: "+strings.Join(waiting, ", "))
 	}
-	for _, hit := range table.joins {
+	for _, hit := range hits {
 		if table.joinState.joins(hit.entity) {
 			e.consumer(hit.automation, "state:"+cmp.Or(hit.entity, "template"), "", 1, nil)
 		}
