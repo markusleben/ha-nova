@@ -77,7 +77,7 @@ describe("adopt, name, and ids (add-device.md)", () => {
     expect(add).toContain("An integration's inbox device is a Repairs issue");
     expect(add).toContain('`"steps":[{"step_id":"set_name","body":{"device_name":"<name>"}}]` beside the repair start\'s `body`; one confirmation');
     expect(flat("skills/organize/SKILL.md")).toContain("A Zigbee device: `../integration-setup/pairing.md` → Remove.");
-    expect(flat("skills/fallback/SKILL.md")).toContain("| Zigbee pairing (ZHA, Zigbee2MQTT): open, close, status, remove | Covered | integration-setup (`pairing.md`) |");
+    expect(flat("skills/fallback/SKILL.md")).toContain("| Zigbee pairing: open, close, status, remove | Covered | integration-setup |");
   });
 
   it("continues a discovery instead of starting a second flow", () => {

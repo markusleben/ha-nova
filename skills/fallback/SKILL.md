@@ -84,8 +84,8 @@ For every Relay-Ready call in this skill:
 | Apps / Supervisor: store, install, uninstall, settings, auto-update, system and storage info (`../updates/apps.md`; start/stop/restart and host reboot: `service-call`; repositories, DNS, network, OS, and Supervisor settings stay in the HA UI: Settings > Apps, Settings > System) | Covered | updates |
 | HACS (registration, download, version switching, uninstall, migration) | Covered | hacs |
 | Marketplace (built-in HACS, Home Assistant 2026.11+): inventory; installs, updates, and removals as Home Assistant steps | Covered read-only | hacs |
-| Zigbee pairing (ZHA, Zigbee2MQTT): open, close, status, remove | Covered | integration-setup (`pairing.md`) |
-| Z-Wave / Matter pairing; Zigbee / Z-Wave network config | External | -- (see below; Zigbee2MQTT topics: `mqtt`) |
+| Zigbee pairing: open, close, status, remove | Covered | integration-setup |
+| Z-Wave / Matter pairing; radio network config | External | -- (see below) |
 | Zigbee / Z-Wave network status (read-only device list / network reads) | Relay-Ready | this skill; Z2M bridge topics: `mqtt` |
 | Alarm / lock code management (lock user codes, alarm PINs) | External | -- (Home Assistant UI; codes never enter chat) |
 | Integration entry lifecycle (remove, reload, subentry add/reconfigure/rename/delete) | Covered | integration-setup |
