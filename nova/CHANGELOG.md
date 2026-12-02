@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [Relay 0.13.38] - 2026-12-02
+
+### Changed
+- Chat apps get HA NOVA 0.39.0: pair a Zigbee device with ZHA or Zigbee2MQTT from the chat, then name it and put it in a room.
+- This App's safety check rates opening and closing a Zigbee network with HA NOVA 0.39's rules (`ZIGBEE_JOIN`): a preview, or a person's confirmation when the home has an enabled automation, or a script, that unlocks, opens, or disarms something. A Zigbee2MQTT `permit_join` request in its strict shape is no longer held for every open.
+
+### Upgrade notes
+- Computers on HA NOVA 0.39.0 ask you to update this App. Update this App first, then each computer.
+- Going back to an older App: a 0.39 computer refuses a ZHA pairing that needs a confirmation before anything is sent (`GATE_DISAGREES`), because the older safety check doesn't ask for it. A Zigbee2MQTT pairing asks on the phone or the NOVA page, as before. Everything else keeps working.
+
 ## [Relay 0.13.37] - 2026-12-01
 
 ### Changed
