@@ -27,7 +27,7 @@ const STATE = join(HERE, ".state");
 const HA = "http://127.0.0.1:18123";
 const REPORT = process.env.SCENARIO_REPORT || join(STATE, "scenario-eval.json");
 // A release run needs these; dropping a file must not drop its evidence.
-const RELEASE_AREAS = ["control", "devices", "integrations", "organize"];
+const RELEASE_AREAS = ["control", "devices", "integrations", "organize", "zigbee"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LLAT = read("ha-llat");
 
