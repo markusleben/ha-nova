@@ -39,7 +39,7 @@ describe("release notes contract", () => {
     expect(goreleaser).not.toContain("winget");
   });
 
-  it("keeps v0.38.0 release-facing wording aligned to the shipped stack", () => {
+  it("keeps v0.39.0 release-facing wording aligned to the shipped stack", () => {
     const relayVersion = /^version:\s*"([^"]+)"\s*$/m.exec(readFileSync("nova/config.yaml", "utf8"))?.[1] ?? "";
     // Any App version the notes name is the App in nova/config.yaml: the App promote PR's `npm run bump -- --relay` sets both.
     const notedApps = [...(stableNotes ?? "").matchAll(/NOVA (?:Relay |App to )(\d+\.\d+\.\d+)/g)];
@@ -47,25 +47,25 @@ describe("release notes contract", () => {
     for (const [, noted] of notedApps) {
       expect(noted, "notes name the shipped NOVA Relay version").toBe(relayVersion);
     }
-    // The App's safety check runs the bundled CLI (typed removals, #1343; lazy redaction, #1341), so the App update leads.
+    // The App's safety check runs the bundled CLI (the Zigbee join tier, #1349, #1352), so the App update leads.
     expect(stableNotes).toMatch(/^\*\*Update the NOVA App to \d+\.\d+\.\d+\.\*\* Much of this release runs in the App, so update it and HA NOVA on every computer together\./);
     expect(stableNotes).toContain("Settings > Apps > NOVA Relay > Update");
     expect(stableNotes).toContain("Then run `ha-nova update` on each computer.");
-    // No MCP tool text changed in 0.38, so ChatGPT needs no Refresh.
+    // No MCP tool text changed in 0.39, so ChatGPT needs no Refresh.
     expect(stableNotes).not.toContain("chatgpt.com/plugins");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*HA NOVA can plan everyday calls faster on large homes\.\*\*/);
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*Add Zigbee devices from chat\.\*\* With ZHA or Zigbee2MQTT/);
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
-    // 0.38: typed device removal (#1343) and its fail-closed refusal on an older App's safety check (TestDeviceRemovalOnAnOlderGateSendsNothing).
-    expect(stableNotes).toContain("**Removing or unpairing a device now asks like a delete.**");
-    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or removing a device stops.** An older NOVA App's safety check doesn't ask for removals, so HA NOVA refuses them there and sends nothing.");
-    // 0.38: the guided App update takes the App's chat code (#1339, MAR-332).
-    expect(stableNotes).toContain("**The guided NOVA App update works with the chat code.**");
-    // Fixes: Enter in kitty-protocol terminals (#1339, MAR-348), the Link address reason and saved fallback (#1337).
-    expect(stableNotes).toContain("**Enter works in the update menu in more terminals.**");
-    expect(stableNotes).toContain("**`ha-nova chat-apps status` says why it found no address for Claude and ChatGPT.**");
+    // 0.39: adopting a discovered device with its name, room, and ids offer (#1351).
+    expect(stableNotes).toContain("**A device Home Assistant discovered gets its name and room the same way.**");
+    // 0.39: an older App's gate previews a ZHA join this computer types, so it fails closed (TestZigbeeJoinOnAnOlderGateSendsNothing), and holds a Zigbee2MQTT join for a person.
+    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or pairing may stay off.** An older NOVA App rates pairing the old way: a pairing that should ask is refused and nothing is sent");
+    // 0.39: a join that can set off an unlock, open, or disarm is typed (#1349, #1352).
+    expect(stableNotes).toContain("**Pairing asks for your OK when a new device could set off an automation that unlocks, opens, or disarms something.**");
+    // Fix: the saved-Link sentence only for the saved Link address (#1348, #1344).
+    expect(stableNotes).toContain("**`ha-nova chat-apps status` no longer calls Home Assistant's own address the saved Link address.**");
     // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
     expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");
     expect(updateGuide).toContain("## Updating From an Older Version");
@@ -111,6 +111,8 @@ describe("release notes contract", () => {
     expect(readme).toContain("A computer connected with an administrator's code works only while that person is still an administrator.");
     expect(readme).toContain('*"Do my automations use anything that no longer exists?"*');
     expect(readme).toContain('*"Rename all bedroom lights to one naming scheme"*');
+    // 0.39: Zigbee pairing from chat (#1349, #1351, #1352).
+    expect(readme).toContain('*"Pair my new Zigbee bulb"* | With ZHA or Zigbee2MQTT');
     // 0.37: one confirmation for a whole repair or setup dialog (#1325).
     expect(readme).toContain("Deletes and sensitive changes take your own confirmation, once for a whole repair or setup dialog.");
     // 0.33: the chat code for a computer nobody sits at, the phone offer, and setup --server on the page.

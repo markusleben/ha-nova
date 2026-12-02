@@ -396,3 +396,143 @@ standing recheck stay here.
 - Next screen: on `2026.12.0` stable (not out as of 2026-12-01) before the
   test bed pin moves, or before the next release cycle. Re-check that
   `supervisor/api` stays administrator-only.
+
+## 2026-12-02 — pre-release screen (v0.39.0 cycle): HA 2026.12.0 beta 6 + developer blog + HACS + Supervisor + Zigbee2MQTT
+
+- Window screened: Core releases after `2026.12.0b3` (three:
+  `2026.12.0b4` of 2026-12-01, `2026.12.0b5` and `2026.12.0b6` of
+  2026-12-02; `2026.12.0` stable is not out yet, the stable channel
+  still lists Core `2026.11.3` and Supervisor `2026.11.0`, the beta
+  channel Core `2026.12.0b6` and Supervisor `2026.12.0`);
+  contributors.home-assistant.io/blog after 2026-11-25 (two posts:
+  2026-11-30 infrared receiver callbacks return a `bool` from Core
+  2027.1, 2026-12-01 new integrations go to the Marketplace; neither
+  touches a pinned surface); HACS releases after `2.0.5` (none; `2.0.5`
+  of 2025-01-28 is still the newest); Supervisor releases after
+  `2026.11.1` (one: `2026.12.0` of 2026-12-01); Zigbee2MQTT `2.14.4`
+  (2026-12-01), read only for the `permit_join` request.
+- No skill-relevant hit. The `b3...b6` compare (58 commits, 153 files,
+  100 outside `tests/`) touches no file under `components/hassio/`,
+  `components/config/`, `components/config_entries` or
+  `components/zha/` other than ZHA's `manifest.json` (ZHA `2.5.2`,
+  zha-quirks `2.5.1`); the release notes are integration fixes and
+  bumps. Items worth knowing, none breaking a pinned shape:
+  - `search/related` (pinned in `skills/` and used by the tier gate) now
+    resolves entity registry ids that device actions in an automation or
+    script use (`search/__init__.py`, #194204, "Fix related search for
+    automation and script entity registry IDs"); the answer only gains
+    consumers, so the gate's consumer lists get more complete, never
+    smaller.
+  - The entity selector filter gains `capabilities`
+    (`helpers/selector.py`, #194794), MQTT and template covers gain
+    tilt options, MQTT discovery updates now unsubscribe removed topics
+    (#195766); none is pinned in `skills/**` or `cli/*.go`.
+  - Supervisor `2026.12.0` (#7402, #7556) turns app capability
+    restrictions on and the multicast plugin off by default for new
+    installations; the other entries are watchdog, disk-space and
+    socket fixes. The Supervisor routes `cli/` and `skills/` pin
+    (`/addons`, `/addons/<slug>/info`, `/host/reboot`, `/ingress/session`
+    through `supervisor/api`) are not in its notes. Watch, not a hit:
+    `nova/config.yaml` declares no `privileged` list (so `NET_RAW`,
+    `MKNOD`, `AUDIT_WRITE`, `SETFCAP` are dropped on a new install) and
+    the Relay is an HTTP/TLS service, but the Relay code was not audited
+    for raw sockets; the App promote proof on a fresh VM covers it.
+- Carry-over from the `b3` screen: `supervisor/api` stays
+  administrator-only in `b6` (`hassio/websocket_api.py`: `@websocket_api.require_admin`
+  directly above the `WS_TYPE_API` command at line 111, the same
+  decorator at `2026.12.0b3`; the file is not in the `b3...b6` file
+  list); the stable-day re-check stays open.
+- The 0.39 train (`v0.38.0..origin/release/0.39`: #1348 chat-apps
+  address, #1349 open and close a Zigbee network at preview, #1351
+  pairing, naming and room skills, #1352 join tier check, #1353 bed
+  scenarios; #1350 scenario eval; `0686c1ed`) names these Home Assistant
+  surfaces newly in `skills/` and `cli/`; each exists with the pinned
+  shape in `2026.12.0b6` (read from the upstream source at that tag):
+  - Service `zha.permit` (`skills/integration-setup/pairing.md:26`,
+    `cli/tier_zigbee.go:32`): `zha/services.yaml` has `duration`
+    (number 0-254, default 60), `ieee`, `source_ieee`, `install_code`, `qr_code`;
+    `SERVICE_PERMIT_PARAMS` (`zha/helpers.py:1956`) is `ieee`
+    through `EUI64.convert` (the colon form the CLI's `ieeePattern`
+    allows), `duration` `Range(0, 254)`; `_permit` (`zha/services.py:247`)
+    calls `permit(time_s=duration, node=ieee)`, so `duration=0` closes.
+    The install-code keys stay refused by the CLI
+    (`cli/tier_zigbee.go` `installCodeKeys`), HA accepts them.
+  - WS `zha/devices` (`pairing.md:26`, already in
+    `cli/relay_raw_allow.go:77`): `zha/websocket_api.py:226`, administrator
+    only, each row carries `ieee` (`zha/helpers.py:508`), the router
+    address the skill reads. `zha/devices/permit` (same parameters,
+    administrator only, `websocket_api.py:172`) exists but the train does
+    not name it.
+  - Service `mqtt.publish` for Zigbee2MQTT (`pairing.md:27`,
+    `cli/tier_zigbee.go:23` topic `zigbee2mqtt/bridge/request/permit_join`):
+    `MQTT_PUBLISH_SCHEMA` (`mqtt/services.py:46`) takes `topic`, a string
+    `payload`, `retain` (default false), `qos`, `evaluate_payload`,
+    `message_expiry_interval`; registered as an administrator service
+    (`services.py:193`). The CLI's strict shape (`topic`, `payload`,
+    `retain` absent or false) is a subset.
+  - Zigbee2MQTT `2.14.4`, `lib/extension/bridge.ts:372` `permitJoin`:
+    object payload, `time` required (`parseInt`, a non-number answers
+    `Invalid payload`), optional `device` resolved by name and refused
+    when it is no device; `{"time": 254}`, `{"time": 0}` and
+    `{"time": 60, "device": "bulb"}` are the documented payloads, the
+    answer is on `bridge/response/permit_join`. `bridge/info` carries
+    `permit_join` and `permit_join_end` (`bridge.ts:832`, docs
+    `mqtt_topics_and_messages.md:148`), `bridge/devices` rows carry
+    `type` (`Router`) and `friendly_name`, the three reads the skill
+    pins. The `2.14.4` release body was read in part (converter
+    improvements); the docs and source above are the evidence.
+  - WS `config/entity_registry/get_automatic_entity_ids`
+    (`add-device.md:23`, `cli/relay_raw_allow.go:44`,
+    `cli/relay_raw_guard.go:416`, `cli/relay_session.go:52`):
+    `config/entity_registry.py:350-396`, `entity_ids` required, optional
+    `overrides` (the CLI refuses it), answer an object from entity id to
+    the new id or `null` (the skill's "not `null`, not the current id"
+    rule); not administrator-gated; the command is also in `2026.11.3`,
+    so the skill's `unknown_command` branch is only for older Core.
+  - WS `config/device_registry/update` (`add-device.md:19`): administrator
+    only, accepts `device_id`, `name_by_user`, `area_id`, `labels`, `disabled_by`
+    (`config/device_registry.py:150`).
+  - WS `config_entries/flow/progress` (`add-device.md:11`): administrator
+    only, lists flows whose `context.source` is neither `user` nor `reconfigure`
+    (`config/config_entries.py:391`), the discovery
+    candidates the skill picks from; `config_entries/get` with `domain`
+    (`config_entries.py:674`) answers the `loaded` `zha` check.
+  - Event types `device_registry_updated`, `entity_registry_updated`
+    (`helpers/device_registry.py:79`, `helpers/entity_registry.py:86`),
+    `state_changed` and `zha_event` (`zha/helpers.py:618` fires it;
+    `ZHA_EVENT = "zha_event"` in `zha==2.5.2`, `zha/application/const.py:168`),
+    the list `joinEvents` classifies (`cli/tier_zigbee.go:173`).
+  - Not rechecked at `b6`, existing names the train reuses unchanged:
+    WS `entity/source` (`cli/tier_join_state.go:113`), REST
+    `GET /api/states` (fresh state list in `cli/tier_zigbee.go`), WS
+    `config/device_registry/list`, `config/device_registry/remove`
+    (`skills/organize/SKILL.md:106`). The template helper options flow
+    that #1352 now reads exists (`template/config_flow.py:1004`,
+    `options_flow = OPTIONS_FLOW`); the `suggested_value` shape of its
+    form was not read.
+  - #1348 and #1353 add no Home Assistant route: #1348 changes the
+    saved-Link-address wording on the existing Link status read, #1353
+    is test bed scenarios.
+- Source checked: [Core releases (API listing)](https://api.github.com/repos/home-assistant/core/releases?per_page=8),
+  the [2026.12.0b3...2026.12.0b6 compare](https://github.com/home-assistant/core/compare/2026.12.0b3...2026.12.0b6)
+  and the release notes of `b4`, `b5`, `b6`,
+  [contributors blog](https://contributors.home-assistant.io/blog/)
+  (feed, plus the two posts after 2026-11-25),
+  [HACS releases](https://github.com/hacs/integration/releases),
+  [Supervisor releases](https://github.com/home-assistant/supervisor/releases)
+  (`2026.12.0` notes), the [stable](https://version.home-assistant.io/stable.json)
+  and [beta](https://version.home-assistant.io/beta.json) channels,
+  [Zigbee2MQTT releases](https://github.com/Koenkk/zigbee2mqtt/releases)
+  with its [MQTT topics docs](https://www.zigbee2mqtt.io/guide/usage/mqtt_topics_and_messages.html)
+  and `lib/extension/bridge.ts` and `lib/zigbee.ts` at `2.14.4`; Core
+  `2026.12.0b6` `zha/services.yaml`, `zha/services.py`, `zha/helpers.py`,
+  `zha/websocket_api.py`, `mqtt/services.yaml`, `mqtt/services.py`,
+  `config/entity_registry.py`, `config/device_registry.py`,
+  `config/config_entries.py`, `hassio/websocket_api.py`,
+  `template/config_flow.py`, `helpers/device_registry.py`,
+  `helpers/entity_registry.py`; `zha==2.5.2` `zha/application/const.py`.
+- Next screen: on `2026.12.0` stable (not out as of 2026-12-02) before the
+  test bed pin moves, or before the next release cycle. Re-check that
+  `supervisor/api` stays administrator-only, and re-read `zha.permit`,
+  `mqtt.publish` and `get_automatic_entity_ids` at the stable tag.
+
