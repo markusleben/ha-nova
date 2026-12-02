@@ -31,6 +31,16 @@ func mqttUnlocks(topic string) func(*fakeHA) {
 	}
 }
 
+// triggerUnlocks: an automation that unlocks the front door on trigger.
+func triggerUnlocks(trigger map[string]any) func(*fakeHA) {
+	return func(f *fakeHA) {
+		f.automation("trigger_unlock", "s1", map[string]any{
+			"triggers": []any{trigger},
+			"actions":  []any{step("lock.unlock", "lock.front")},
+		})
+	}
+}
+
 func saysAll(parts ...string) func(*testing.T, verbTestEnvelope) {
 	return func(t *testing.T, env verbTestEnvelope) {
 		for _, part := range parts {
@@ -79,6 +89,27 @@ func TestZigbeeJoinTiers(t *testing.T) {
 					"actions":  []any{map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "event", "event_type": "device_registry_updated"}}}},
 				})
 				f.states["automation.waiting"]["attributes"].(map[string]any)["current"] = 1.0
+			},
+			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonListener}},
+		{name: "a state trigger on an id no entity holds yet that unlocks: typed", setup: triggerUnlocks(map[string]any{"trigger": "state", "entity_id": "binary_sensor.old_contact", "to": "on"}),
+			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a numeric_state trigger listing an absent id makes the Zigbee2MQTT close typed", setup: triggerUnlocks(map[string]any{"trigger": "numeric_state", "entity_id": []any{"sensor.gone_lux"}, "below": 10.0}),
+			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a template trigger that unlocks: typed", setup: triggerUnlocks(map[string]any{"trigger": "template", "value_template": "{{ is_state('binary_sensor.any', 'on') }}"}),
+			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a state trigger on an existing entity keeps the preview", setup: func(f *fakeHA) {
+			f.ent("binary_sensor.hall_contact", "zha", "off", nil)
+			triggerUnlocks(map[string]any{"trigger": "state", "entity_id": "binary_sensor.hall_contact"})(f)
+		}, args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "preview", reasons: []string{reasonZigbeeJoin}},
+		{name: "a state trigger by registry id keeps the preview", setup: triggerUnlocks(map[string]any{"trigger": "state", "entity_id": "0d9a2c7e5b1f4c3a8e6d2b9f7a1c3e5d"}),
+			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "preview"},
+		{name: "a running wait on an absent entity is typed",
+			setup: func(f *fakeHA) {
+				f.automation("waiting_state", "w2", map[string]any{
+					"triggers": []any{map[string]any{"trigger": "event", "event_type": "doorbell"}},
+					"actions":  []any{map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "state", "entity_id": "binary_sensor.old_contact"}}}},
+				})
+				f.states["automation.waiting_state"]["attributes"].(map[string]any)["current"] = 1.0
 			},
 			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonListener}},
 		{name: "a script that opens the network keeps the preview", setup: func(f *fakeHA) {

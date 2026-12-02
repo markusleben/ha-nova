@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -113,7 +114,9 @@ var joinEvents = map[string][]string{
 }
 
 // joinListeners classifies every automation a join can set off as a
-// consumer: each enabled automation's event trigger on joinEvents, and for
+// consumer: each enabled automation's event trigger on joinEvents, its
+// state and numeric_state triggers on an id no entity holds yet (a new
+// device's entity may take it), and its template triggers; and for
 // Zigbee2MQTT every MQTT trigger (the discovery prefix is configurable, so
 // no topic is ruled out) and the consumers of the bridge's own entities
 // (its permit-join switch). A running wait on them is a gap. Home
@@ -127,6 +130,19 @@ func (e *tierEngine) joinListeners(stack string) {
 		return
 	}
 	e.joined = joinEvents[stack]
+	var waiting []string
+	for key := range table.waits {
+		if id, ok := strings.CutPrefix(key, stateWait); ok {
+			waiting = append(waiting, cmp.Or(id, "a template"))
+		}
+	}
+	if len(waiting) > 0 {
+		slices.Sort(waiting)
+		e.gap(reasonListener, "", viaListenerScan, "a running wait_for_trigger listens to an entity a new device can add: "+strings.Join(waiting, ", "))
+	}
+	for _, hit := range table.joinable {
+		e.consumer(hit.automation, "state:"+cmp.Or(hit.entity, "template"), "", 1, nil)
+	}
 	for _, t := range joinEvents[stack] {
 		if table.waits[t] || table.waits[""] {
 			e.gap(reasonListener, "", viaListenerScan, t+": a running wait_for_trigger listens")
