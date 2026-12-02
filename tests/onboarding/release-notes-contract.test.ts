@@ -62,8 +62,8 @@ describe("release notes contract", () => {
     expect(stableNotes).toContain("**A device Home Assistant discovered gets its name and room the same way.**");
     // 0.39: an older App's gate previews a ZHA join this computer types, so it fails closed (TestZigbeeJoinOnAnOlderGateSendsNothing), and holds a Zigbee2MQTT join for a person.
     expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent");
-    // 0.39: a join that can set off an unlock, open, or disarm is typed (#1349, #1352).
-    expect(stableNotes).toContain("**Pairing asks for your OK when a new device could set off an automation that unlocks, opens, or disarms something.**");
+    // 0.39: pairing is typed in a home with any automation or script that unlocks, opens, or disarms (decision A, TestZigbeeJoinTiers).
+    expect(stableNotes).toContain("**Pairing asks for your OK when your home has an automation or script that unlocks, opens, or disarms something.**");
     // Fix: the saved-Link sentence only for the saved Link address (#1348, #1344).
     expect(stableNotes).toContain("**`ha-nova chat-apps status` no longer calls Home Assistant's own address the saved Link address.**");
     // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.

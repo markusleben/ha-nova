@@ -22,23 +22,16 @@ type listenerHit struct {
 	filter                   map[string]any // the trigger's event_data
 	entity                   string         // the entity_id its event_data provably names (literalEntity)
 	literal                  bool
-	topic                    string // an MQTT trigger's topic filter (joinListeners)
 }
 
 type listenerTable struct {
 	counts map[string]int
 	hits   map[string][]listenerHit
-	mqtt   []listenerHit   // every MQTT trigger: no bus listener, so never counted
-	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one, mqttWait for an MQTT one
-	// joins, joinWaits: the other triggers and the running waits a new
-	// entity may set off, by the ids they name, "" for any (joinTokens)
-	joins     []listenerHit
-	joinWaits map[string]bool
-	joinState joinState
+	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one
+	// changed: every automation's and script's last_changed at the census;
+	// a Zigbee join classifies all of them (joinListeners, recheckJoin)
+	changed map[string]string
 }
-
-// mqttWait: the waits key of a wait_for_trigger on an MQTT topic.
-const mqttWait = "(mqtt)"
 
 // checkEvents compares enumerated automation listeners with the live count
 // for one event type (or every type under a "timer." prefix). Listeners
@@ -164,7 +157,7 @@ func (e *tierEngine) listenerTable() *listenerTable {
 	e.s.censusReads(true)
 	e.readCensus(rows, 0, false)
 	e.s.censusReads(false)
-	table := &listenerTable{counts: map[string]int{}, hits: map[string][]listenerHit{}, waits: map[string]bool{}, joinWaits: map[string]bool{}, joinState: newJoinState(body)}
+	table := &listenerTable{counts: map[string]int{}, hits: map[string][]listenerHit{}, waits: map[string]bool{}, changed: configLastChanged(body)}
 	for _, row := range rows {
 		domain, _ := splitID(row.entityID)
 		// An enabled automation this scan cannot read may hold exactly the
@@ -199,20 +192,12 @@ func (e *tierEngine) listenerTable() *listenerTable {
 			return nil // already flagged by an earlier read of this automation
 		}
 		if row.running {
-			collectWaits(cfg, table.waits, table.joinWaits)
+			collectWaits(cfg, table.waits)
 		}
 		if row.waitsOnly {
 			continue
 		}
 		for _, trigger := range flattenTriggers(firstPresent(cfg, "triggers", "trigger")) {
-			for _, id := range joinTokens(trigger) {
-				table.joins = append(table.joins, listenerHit{automation: row.entityID, entity: id})
-			}
-			if firstPresent(trigger, "trigger", "platform") == "mqtt" {
-				topic, _ := trigger["topic"].(string)
-				table.mqtt = append(table.mqtt, listenerHit{automation: row.entityID, topic: topic})
-				continue
-			}
 			if firstPresent(trigger, "trigger", "platform") != "event" {
 				continue
 			}
@@ -324,26 +309,15 @@ func (e *tierEngine) readCensus(rows []*censusRow, inFlight int, warm bool) {
 }
 
 // collectWaits adds the event types of every event trigger inside a
-// wait_for_trigger of node, the listeners a run holds while it waits, and
-// to joins the ids its other triggers and wait_template steps name.
-func collectWaits(node any, waits, joins map[string]bool) {
+// wait_for_trigger of node, the listeners a run holds while it waits.
+func collectWaits(node any, waits map[string]bool) {
 	switch n := node.(type) {
 	case []any:
 		for _, item := range n {
-			collectWaits(item, waits, joins)
+			collectWaits(item, waits)
 		}
 	case map[string]any:
-		if _, waiting := n["wait_template"]; waiting {
-			joins[""] = true
-		}
 		for _, trigger := range flattenTriggers(n["wait_for_trigger"]) {
-			for _, id := range joinTokens(trigger) {
-				joins[id] = true
-			}
-			if firstPresent(trigger, "trigger", "platform") == "mqtt" {
-				waits[mqttWait] = true
-				continue
-			}
 			if firstPresent(trigger, "trigger", "platform") != "event" {
 				continue
 			}
@@ -360,7 +334,7 @@ func collectWaits(node any, waits, joins map[string]bool) {
 			}
 		}
 		for _, value := range n {
-			collectWaits(value, waits, joins)
+			collectWaits(value, waits)
 		}
 	}
 }

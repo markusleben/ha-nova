@@ -26,7 +26,7 @@ Read it again right before `ha-nova apply`: that read is the baseline. A failed 
 - ZHA: `ha-nova call zha.permit --set duration=120`; through a router the user names: `--set ieee=<its ieee from zha/devices>`.
 - Zigbee2MQTT: `ha-nova call mqtt.publish --skill ha-nova:mqtt --set topic=zigbee2mqtt/bridge/request/permit_join --set 'payload={"time":120}'`; through a router: `"device":"<its friendly_name>"` in the payload, from a bounded listen on `zigbee2mqtt/bridge/devices` keeping the one `Router` the user means (none or several: ask).
 
-120 seconds by default; up to 254 when the user asks for longer. Show the CLI's `say` and follow its `next_step`: usually one yes; the person is asked when an automation a join can set off could unlock or open something. The preview names the length, not a clock time: "I'll open your Zigbee network for 2 minutes; it closes on its own." A `GATE_DISAGREES` answer: the NOVA App needs its update first (`ha-nova update`); nothing was sent.
+120 seconds by default; up to 254 when the user asks for longer. Show the CLI's `say` and follow its `next_step`: usually one yes; the person is asked when the home has an automation or script that can unlock, open, or disarm something, for opening and for closing. The preview names the length, not a clock time: "I'll open your Zigbee network for 2 minutes; it closes on its own." A `GATE_DISAGREES` answer: the NOVA App needs its update first (`ha-nova update`); nothing was sent.
 
 The window starts when the call succeeds: ZHA's answer, or for Zigbee2MQTT a fresh listen on `bridge/info` showing `permit_join: true`. Without that, say the network didn't confirm it is open and stop. From then on, name its closing time ("It closes by 14:32").
 

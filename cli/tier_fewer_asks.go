@@ -134,8 +134,9 @@ func (e *tierEngine) ownedChecks(id, eff, via string, depth int, level tierLevel
 
 // targetless: a call without entities (classifyTargetless). Every
 // shopping_list service fires shopping_list_updated, so its listeners are
-// classified too. Opening or closing a Zigbee network classifies what a
-// join can set off (joinListeners): opening is a preview, closing ordinary;
+// classified too. Opening or closing a Zigbee network classifies every
+// automation and script in the home (joinListeners): opening is a preview,
+// closing ordinary;
 // a zha.permit outside the strict shape (stored in a script) stays a
 // preview, as before. A permit_join publish is lowered only as a direct
 // call, the one route its chat level holds (Manage everything); stored in a

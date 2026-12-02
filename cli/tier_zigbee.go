@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -15,8 +14,8 @@ import (
 // Opening and closing a Zigbee network from chat (docs/work/2026-11-30-radio-pairing-spec.md,
 // D1, D2, D5 option A): ZHA's zha.permit and Zigbee2MQTT's permit_join
 // request, each in one strict shape. Opening is a preview, closing ordinary;
-// an automation a join can set off that reaches a typed action makes either
-// typed (joinListeners). Install codes stay in the Home Assistant UI.
+// any automation or script in the home that reaches a typed action makes
+// either typed (joinListeners). Install codes stay in the Home Assistant UI.
 
 // zigbeePermitTopic: Zigbee2MQTT's permit_join request on the default base
 // topic. Any other topic or request keeps the mqtt.publish rule (typed).
@@ -106,41 +105,27 @@ func zigbeePermitInvalid(req planCallRequest) error {
 	return nil
 }
 
-// entityToken: an entity id inside a trigger's JSON, lowercased as Home
-// Assistant lowercases them.
-var entityToken = regexp.MustCompile(`[a-z_][a-z0-9_]*\.[a-z0-9_]+`)
-
-// registryToken: an entity registry id (a UI trigger names an entity by
-// it); joinListeners maps it to the entity id.
-var registryToken = regexp.MustCompile(`\b[0-9a-f]{32}\b`)
-
-// joinTokens: the entity ids a trigger other than an event or MQTT one
-// names anywhere in its fields (state, numeric_state, a device trigger's
-// entity_id, a target, a zone's person), and "" for any entity when it is
-// a template trigger or holds a template. Unknown shapes are read the same
-// way, so a token that is no id only widens the count.
-func joinTokens(trigger map[string]any) []string {
-	kind := firstPresent(trigger, "trigger", "platform")
-	if kind == "event" || kind == "mqtt" {
-		return nil
+// configLastChanged: every automation's and script's last_changed in a state
+// list (GET /api/states).
+func configLastChanged(body json.RawMessage) map[string]string {
+	var states []struct {
+		EntityID    string `json:"entity_id"`
+		LastChanged string `json:"last_changed"`
 	}
-	fields := maps.Clone(trigger)
-	delete(fields, "trigger")
-	delete(fields, "platform")
-	delete(fields, "id")
-	raw, _ := json.Marshal(rendered(fields))
-	text := strings.ToLower(string(raw))
-	ids := append(slices.DeleteFunc(entityToken.FindAllString(text, -1), notEntity), registryToken.FindAllString(text, -1)...)
-	if kind == "template" || strings.Contains(text, "{{") || strings.Contains(text, "{%") {
-		ids = append(ids, "")
+	_ = json.Unmarshal(body, &states) // censusRows read the same list
+	changed := map[string]string{}
+	for _, st := range states {
+		if domain, _ := splitID(st.EntityID); domain == "automation" || domain == "script" {
+			changed[st.EntityID] = st.LastChanged
+		}
 	}
-	return ids
+	return changed
 }
 
 // recheckJoin reads the state list once more, past the memo, before a plan
 // that opens or closes a network is sealed: an automation or script that
-// was reloaded, added, or removed since the census may hold triggers it
-// never read, so that is a gap.
+// was reloaded, added, or removed since the census was never classified,
+// so that is a gap.
 func (e *tierEngine) recheckJoin() {
 	if len(e.joined) == 0 || e.listeners == nil {
 		return
@@ -160,110 +145,54 @@ func (e *tierEngine) recheckJoin() {
 		e.readFailed("", viaListenerScan, "automations before sealing")
 		return
 	}
-	now := newJoinState(core.Body).changed
-	if !maps.Equal(now, e.listeners.joinState.changed) {
+	if !maps.Equal(configLastChanged(core.Body), e.listeners.changed) {
 		e.gap(reasonListener, "", viaListenerScan, "an automation or script changed since the census")
 	}
 }
 
 // joinEvents: what opening or closing a network, and a device that joins,
-// fires on the event bus for automations. ZHA adds zha_event (a new device's
-// first commands); Zigbee2MQTT publishes on its own topics and on the MQTT
-// discovery prefix instead.
+// fires on the event bus; a listener added to them before sealing is a gap
+// (recheckListeners).
 var joinEvents = map[string][]string{
 	"zha":         {"device_registry_updated", "entity_registry_updated", "state_changed", "zha_event"},
 	"zigbee2mqtt": {"device_registry_updated", "entity_registry_updated", "state_changed"},
 }
 
-// joinListeners classifies every automation a join can set off as a
-// consumer: each enabled automation's event trigger on joinEvents, every
-// other trigger that names an id a new entity can take or change
-// (joinState) or holds a template; and for
-// Zigbee2MQTT every MQTT trigger (the discovery prefix is configurable, so
-// no topic is ruled out) and the consumers of the bridge's own entities
-// (its permit-join switch). A running wait on them is a gap. Home
-// Assistant's own listeners on these events outnumber any automation, so
-// the live count isn't compared, only rechecked before sealing (known
-// limit: a listener outside automations and the consumer managers is not
-// seen); an unreadable census or registry is typed.
+// joinListeners classifies every automation and script in the home as a
+// consumer of a join, whatever its triggers: a device that joins can set
+// off triggers in more ways than a census of them can bound (an id it takes
+// over, an unavailable entity it brings back, a template, a device or area
+// trigger), so one that reaches a typed action (an unlock, an opening, a
+// disarm) makes opening or closing the network typed (decision A,
+// 2026-12-02). Automations come from the census (each enabled or running
+// one); scripts from the state list, each read within the consumer budget.
+// An unreadable census, or one over the read budget, is typed. Known
+// limit: a listener outside automations and scripts is not seen.
 func (e *tierEngine) joinListeners(stack string) {
+	if len(e.joined) > 0 { // a script that opens the network is one of them
+		return
+	}
 	table := e.listenerTable()
 	if table == nil {
 		return
 	}
 	e.joined = joinEvents[stack]
-	entityOf := map[string]string{} // registry id → entity id; a device id or one gone names no new entity
-	rows, err := e.fullRegistry()
-	for _, row := range rows {
-		entityOf[row.ID] = row.EntityID
-	}
-	resolve := func(id string) (string, bool) {
-		if len(id) != 32 || !registryToken.MatchString(id) {
-			return id, true
+	for _, id := range slices.Sorted(maps.Keys(table.changed)) {
+		domain, _ := splitID(id)
+		if domain == "automation" {
+			if _, read := e.configs[id]; read {
+				e.consumer(id, "zigbee join", "", 1, nil)
+			}
+			continue
 		}
-		if err != nil {
-			return "", true // unread: any entity
+		if _, cached := e.configs[id]; !cached {
+			if e.reads++; e.reads > tierMaxConsumers {
+				e.gap(reasonLimitCut, "", "", fmt.Sprintf("more than %d consumer configs", tierMaxConsumers))
+				return
+			}
 		}
-		entity, found := entityOf[id]
-		return entity, found
-	}
-	var hits []listenerHit
-	for _, hit := range table.joins {
-		if entity, found := resolve(hit.entity); found {
-			hits = append(hits, listenerHit{automation: hit.automation, entity: entity})
+		if cfg, ok := e.runConfig(id, "script", "consumer"); ok {
+			e.walk(cfg["sequence"], id+"/sequence", 1)
 		}
-	}
-	waits := map[string]bool{}
-	for id := range table.joinWaits {
-		if entity, found := resolve(id); found {
-			waits[entity] = true
-		}
-	}
-	var reached []string
-	for _, hit := range hits {
-		reached = append(reached, hit.entity)
-	}
-	for id := range waits {
-		reached = append(reached, id)
-	}
-	slices.Sort(reached)
-	e.templateChanges(table.joinState, slices.Compact(reached))
-	var waiting []string
-	for id := range waits {
-		if table.joinState.joins(id) {
-			waiting = append(waiting, cmp.Or(id, "a template"))
-		}
-	}
-	if len(waiting) > 0 {
-		slices.Sort(waiting)
-		e.gap(reasonListener, "", viaListenerScan, "a running wait listens to an entity a new device can add or change: "+strings.Join(waiting, ", "))
-	}
-	for _, hit := range hits {
-		if table.joinState.joins(hit.entity) {
-			e.consumer(hit.automation, "state:"+cmp.Or(hit.entity, "template"), "", 1, nil)
-		}
-	}
-	for _, t := range joinEvents[stack] {
-		if table.waits[t] || table.waits[""] {
-			e.gap(reasonListener, "", viaListenerScan, t+": a running wait_for_trigger listens")
-		}
-		for _, hit := range table.hits[t] {
-			e.consumer(hit.automation, "event:"+t, "", 1, nil)
-		}
-	}
-	if stack != "zigbee2mqtt" {
-		return
-	}
-	if table.waits[mqttWait] {
-		e.gap(reasonListener, "", viaListenerScan, "a running wait_for_trigger listens to MQTT")
-	}
-	for _, hit := range table.mqtt {
-		e.consumer(hit.automation, "mqtt:"+hit.topic, "", 1, nil)
-	}
-	for _, id := range e.registryIDs(func(row fullRegistryRow) bool { // Zigbee2MQTT's bridge entities: bridge_<coordinator>_<name>_zigbee2mqtt
-		unique := string(row.UniqueID)
-		return row.Platform == "mqtt" && strings.HasPrefix(unique, "bridge_") && strings.HasSuffix(unique, "_zigbee2mqtt")
-	}) {
-		e.scanConsumers(id, 0, stateDelta{})
 	}
 }
