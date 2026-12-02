@@ -78,22 +78,20 @@ release:
 
     ## New Features
 
-    - **HA NOVA can plan everyday calls faster on large homes.** Turning on a lamp in a home with thousands of entities can take less time, at home and over Home Assistant Link.
-    - **Removing or unpairing a device now asks like a delete.** For a Zigbee device in ZHA or a HomeKit pairing, you confirm it where HA NOVA asks: the window, the NOVA page, or your phone. Before, a preview was enough.
-    - **The guided NOVA App update works with the chat code.** If the owner turned on the chat code for this computer, `ha-nova update` lets you type the App's code in the terminal. Before, it stopped.
+    - **Add Zigbee devices from chat.** With ZHA or Zigbee2MQTT, HA NOVA helps you get the device ready, usually opens the network after one preview, and closes it once the device joins, then names it and puts it in a room.
+    - **A device Home Assistant discovered gets its name and room the same way.** If its entity ids don't match the new name, HA NOVA offers once to rename them.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **Update the NOVA App with HA NOVA, or removing a device stops.** An older NOVA App's safety check doesn't ask for removals, so HA NOVA refuses them there and sends nothing. Update the App, then try again.
+    - **Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent, and Zigbee2MQTT pairing can need an extra OK.
+    - **Pairing asks for your OK when a new device could set off an automation that unlocks, opens, or disarms something.** You confirm it as you would an unlock.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 
     ## Bug Fixes
 
-    - **Enter works in the update menu in more terminals.** In some, "Update the NOVA App now?" needed several presses.
-    - **`ha-nova chat-apps status` says why it found no address for Claude and ChatGPT.** If it can't read Home Assistant Link at home, it uses the Link address saved at setup, if there is one.
-    - **Chat apps that use the newest connection rules can tell when HA NOVA turns a request down.**
+    - **`ha-nova chat-apps status` no longer calls Home Assistant's own address the saved Link address.**
 
     Stable install commands are release-pinned for this tag.
 
