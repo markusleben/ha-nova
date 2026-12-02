@@ -34,7 +34,7 @@ The typed floor is unchanged: a lock or garage door added this way is still oper
 Discovery details:
 
 - The current step comes from `config_entries/flow/progress` (`step_id`). A POST with `{}` runs the step, so it is not an inspection: the shortcut applies only to step ids the skill lists as empty confirm forms (Home Assistant's shared discovery confirm, and integrations whose confirm form was read). Every other step goes through the existing live-schema preflight (`live-schema-preflight.md`), where a GET also counts as running the step.
-- After `create_entry`, read the device registry for devices whose `config_entries` holds the new `entry_id`. Exactly one: rename it with the name the user gave. None or several: list them and ask which one gets the name, or skip.
+- After `create_entry`, read the device registry for devices whose singular `config_entry_id` is the new `entry_id`; the legacy `config_entries` array only when that field is absent (`skills/ha-nova/membership-resolution.md` → Device rows). Exactly one: rename it with the name the user gave. None or several: list them and ask which one gets the name, or skip.
 - Ignoring a discovery stays as today (`config_entries/ignore_flow`).
 
 ## CLI, skill, and Relay split
