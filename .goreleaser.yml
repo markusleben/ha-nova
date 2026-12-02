@@ -78,14 +78,14 @@ release:
 
     ## New Features
 
-    - **Add Zigbee devices from chat.** With ZHA or Zigbee2MQTT, HA NOVA helps you get the device ready, opens the network after one preview, and closes it once the device joins. Then it names it and puts it in a room.
-    - **A device Home Assistant discovered gets its name and room the same way.** Afterwards HA NOVA offers once to rename its entity ids to match the new name.
+    - **Add Zigbee devices from chat.** With ZHA or Zigbee2MQTT, HA NOVA helps you get the device ready, usually opens the network after one preview, and closes it once the device joins, then names it and puts it in a room.
+    - **A device Home Assistant discovered gets its name and room the same way.** If its entity ids don't match the new name, HA NOVA offers once to rename them.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **Update the NOVA App with HA NOVA, or pairing may stay off.** An older NOVA App rates pairing the old way: a pairing that should ask is refused and nothing is sent, and Zigbee2MQTT asks on your phone every time.
-    - **Pairing asks for your OK when a new device could set off an automation that unlocks, opens, or disarms something.** You confirm it where HA NOVA asks: the window, the NOVA page, or your phone.
+    - **Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent, and Zigbee2MQTT pairing can need an extra OK.
+    - **Pairing asks for your OK when a new device could set off an automation that unlocks, opens, or disarms something.** You confirm it as you would an unlock.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 

@@ -97,7 +97,7 @@ func TestZigbeeJoinOnAnOlderGateSendsNothing(t *testing.T) {
 	g := &fakeGate{notNeeded: true}
 	h := gatedHarness(t, f, g)
 	plan := h.plan("zha.permit", "--set", "duration=120")
-	if plan.Tier != "typed" {
+	if plan.Tier != "typed" || !strings.Contains(","+reasonCodes(plan)+",", ","+reasonAccessLock+",") {
 		t.Fatalf("tier %s reasons %+v", plan.Tier, plan.Reasons)
 	}
 	exit, env := h.run(runApplyCommand, "--plan", plan.Plan.ID)

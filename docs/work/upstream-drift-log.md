@@ -443,7 +443,7 @@ standing recheck stay here.
   decorator at `2026.12.0b3`; the file is not in the `b3...b6` file
   list); the stable-day re-check stays open.
 - The 0.39 train (`v0.38.0..origin/release/0.39`: #1348 chat-apps
-  address, #1349 open and close a Zigbee network at preview, #1351
+  address, #1349 open a Zigbee network at preview and close it as an ordinary call, #1351
   pairing, naming and room skills, #1352 join tier check, #1353 bed
   scenarios; #1350 scenario eval; `0686c1ed`) names these Home Assistant
   surfaces newly in `skills/` and `cli/`; each exists with the pinned
@@ -474,11 +474,12 @@ standing recheck stay here.
     object payload, `time` required (`parseInt`, a non-number answers
     `Invalid payload`), optional `device` resolved by name and refused
     when it is no device; `{"time": 254}`, `{"time": 0}` and
-    `{"time": 60, "device": "bulb"}` are the documented payloads, the
-    answer is on `bridge/response/permit_join`. `bridge/info` carries
+    `{"time": 60, "device": "bulb"}` are the documented payloads (the
+    skill reads the outcome from `bridge/info`, not from
+    `bridge/response/permit_join`). `bridge/info` carries
     `permit_join` and `permit_join_end` (`bridge.ts:832`, docs
     `mqtt_topics_and_messages.md:148`), `bridge/devices` rows carry
-    `type` (`Router`) and `friendly_name`, the three reads the skill
+    `type` (`Router`) and `friendly_name`, the two bridge reads the skill
     pins. The `2.14.4` release body was read in part (converter
     improvements); the docs and source above are the evidence.
   - WS `config/entity_registry/get_automatic_entity_ids`

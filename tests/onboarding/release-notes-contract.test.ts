@@ -61,7 +61,7 @@ describe("release notes contract", () => {
     // 0.39: adopting a discovered device with its name, room, and ids offer (#1351).
     expect(stableNotes).toContain("**A device Home Assistant discovered gets its name and room the same way.**");
     // 0.39: an older App's gate previews a ZHA join this computer types, so it fails closed (TestZigbeeJoinOnAnOlderGateSendsNothing), and holds a Zigbee2MQTT join for a person.
-    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or pairing may stay off.** An older NOVA App rates pairing the old way: a pairing that should ask is refused and nothing is sent");
+    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent");
     // 0.39: a join that can set off an unlock, open, or disarm is typed (#1349, #1352).
     expect(stableNotes).toContain("**Pairing asks for your OK when a new device could set off an automation that unlocks, opens, or disarms something.**");
     // Fix: the saved-Link sentence only for the saved Link address (#1348, #1344).
