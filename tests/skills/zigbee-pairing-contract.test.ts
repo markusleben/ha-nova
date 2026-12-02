@@ -33,7 +33,8 @@ describe("Zigbee pairing (pairing.md)", () => {
     expect(pairing).toContain("never longer than 254 seconds, never chained or \"always open\"");
     expect(pairing).toContain("Show the CLI's `say` and follow its `next_step`");
     expect(pairing).toContain("The preview names the length, not a clock time");
-    expect(pairing).toContain("A `GATE_DISAGREES` answer: the NOVA App needs its update first (`ha-nova update`); nothing was sent.");
+    expect(pairing).toContain("A `GATE_DISAGREES` answer: nothing was sent; follow its `next_step` (usually the NOVA App's update: `ha-nova update`).");
+    expect(pairing).toContain("the person is asked, for opening and for closing, when the home has an enabled automation or a script that can unlock, open, or disarm something.");
     expect(pairing).toContain("The window starts when the call succeeds: ZHA's answer, or for Zigbee2MQTT a fresh listen on `bridge/info` showing `permit_join: true`. Without that, say the network didn't confirm it is open and stop.");
   });
 

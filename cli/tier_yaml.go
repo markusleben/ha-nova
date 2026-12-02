@@ -56,20 +56,10 @@ type yamlSwitch struct {
 }
 
 type yamlProjection struct {
-	Failure    string                  `json:"failure,omitempty"`
-	Helpers    map[string][]string     `json:"helpers,omitempty"`    // integration → each YAML entry's switched entity
-	Switches   map[string]yamlSwitch   `json:"switches,omitempty"`   // registry unique id → its entries
-	Unreadable bool                    `json:"unreadable,omitempty"` // a template switch whose unique id isn't a plain string, or a template blueprint
-	Templates  map[string]yamlTemplate `json:"templates,omitempty"`  // registry unique id → the template entities under it (templateChanges)
-}
-
-// yamlTemplate: the template entities with one registry unique id, the
-// entity ids their YAML names, and whether a template there picks entities
-// at runtime (templateRefs).
-type yamlTemplate struct {
-	Count   int      `json:"count"`
-	IDs     []string `json:"ids,omitempty"`
-	Dynamic bool     `json:"dynamic,omitempty"`
+	Failure    string                `json:"failure,omitempty"`
+	Helpers    map[string][]string   `json:"helpers,omitempty"`    // integration → each YAML entry's switched entity
+	Switches   map[string]yamlSwitch `json:"switches,omitempty"`   // registry unique id → its entries
+	Unreadable bool                  `json:"unreadable,omitempty"` // a template switch whose unique id isn't a plain string, or a template blueprint
 }
 
 type yamlFail string
@@ -118,7 +108,7 @@ func (s *relaySession) yamlHelpers(body []byte) (json.RawMessage, error) {
 }
 
 func (y *yamlReader) project() (yamlProjection, error) {
-	proj := yamlProjection{Helpers: map[string][]string{}, Switches: map[string]yamlSwitch{}, Templates: map[string]yamlTemplate{}}
+	proj := yamlProjection{Helpers: map[string][]string{}, Switches: map[string]yamlSwitch{}}
 	start, err := y.start()
 	if err != nil {
 		return proj, err
