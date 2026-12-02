@@ -572,6 +572,7 @@
   "reason.scene_unread": "HA NOVA kann nicht sehen, was die Szene {name} ändert",
   "reason.listener": "Etwas anderes könnte darauf reagieren, das HA NOVA nicht sieht",
   "reason.integration_service": "Das führt eine eigene Aktion einer Integration aus, die HA NOVA nicht vollständig prüfen kann",
+  "reason.zigbee_join": "Bis es schließt, kann jedes Zigbee-Gerät in der Nähe im Kopplungsmodus beitreten",
   "reason.service_not_found": "Ein Schritt ruft {service} auf, aber Home Assistant kennt diese Aktion nicht: Dieser Schritt wird beim Ausführen scheitern",
   "reason.hacs_install": "Das installiert Code aus HACS, der in Home Assistant läuft",
   "reason.marketplace_install": "Das installiert Code aus dem Marketplace, der in Home Assistant läuft",
