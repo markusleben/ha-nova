@@ -328,7 +328,7 @@ func checkReadOnlyRequest(endpoint string, payload map[string]any) error {
 			return nil
 		}
 		return fmt.Errorf("WS type %q is not on the read-only allowlist; nothing was sent", payload["type"])
-	case helperOptionsEndpoint: // a thermostat, hygrostat, or template helper's options: an options flow started and aborted (tier_helper_options.go)
+	case helperOptionsEndpoint: // a thermostat or hygrostat helper's options: an options flow started and aborted (tier_helper_options.go)
 		if entry, _ := payload["entry_id"].(string); entry != "" && len(payload) == 1 {
 			return nil
 		}
