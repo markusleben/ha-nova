@@ -143,7 +143,58 @@ func (p *yamlProjection) block(m map[string]*yaml.Node) error {
 			p.add(e["unique_id"], prefix, e)
 		}
 	}
+	p.templates(m, prefix)
 	return err
+}
+
+// templateDomains: the entity keys of a template block.
+var templateDomains = []string{"alarm_control_panel", "binary_sensor", "button", "cover", "event", "fan", "image", "light", "lock", "number", "select", "sensor", "switch", "update", "vacuum", "weather"}
+
+// templates adds every entity of a template block under its registry unique
+// id with what its entry and the block's triggers and variables name. An
+// entry it can't read, or one without a unique id, stays out: unread at the
+// join.
+func (p *yamlProjection) templates(m map[string]*yaml.Node, prefix string) {
+	var shared []string
+	for _, key := range []string{"triggers", "trigger", "conditions", "variables", "trigger_variables"} {
+		shared = append(shared, yamlScalars(m[key])...)
+	}
+	for _, domain := range templateDomains {
+		entries, _ := yamlList(m[domain])
+		for _, entry := range entries {
+			fields, err := yamlMapping(entry)
+			uid, ok := yamlString(fields["unique_id"])
+			if err != nil || !ok || uid == "" {
+				continue
+			}
+			if prefix != "" {
+				uid = prefix + "-" + uid
+			}
+			t := p.Templates[uid]
+			t.Count++
+			t.IDs, t.Dynamic = templateRefs(strings.Join(append(yamlScalars(entry), shared...), "\n"))
+			p.Templates[uid] = t
+		}
+	}
+}
+
+// yamlScalars: every scalar under n, without its action steps (what the
+// entity does, not what it reads).
+func yamlScalars(n *yaml.Node) []string {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yaml.ScalarNode {
+		return []string{n.Value}
+	}
+	var out []string
+	for i, child := range n.Content {
+		if n.Kind == yaml.MappingNode && i%2 == 0 && (child.Value == "action" || child.Value == "service") {
+			return nil
+		}
+		out = append(out, yamlScalars(child)...)
+	}
+	return out
 }
 
 // add counts one switch entry under its unique id; entry is nil for one

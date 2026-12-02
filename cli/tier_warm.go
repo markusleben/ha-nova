@@ -129,6 +129,7 @@ func (e *tierEngine) recheckListeners() {
 			e.gap(reasonListener, "", viaListenerScan, fmt.Sprintf("%s: %d listeners at the census, %d before sealing", t, e.events[t], now[t]))
 		}
 	}
+	e.recheckJoin()
 }
 
 // warmState sends the read rawState makes for id, ahead of it.

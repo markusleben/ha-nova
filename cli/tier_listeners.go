@@ -29,48 +29,16 @@ type listenerTable struct {
 	counts map[string]int
 	hits   map[string][]listenerHit
 	mqtt   []listenerHit   // every MQTT trigger: no bus listener, so never counted
-	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one, mqttWait for an MQTT one, stateWait+id for one a new entity can fire
-	// joinable: the state, numeric_state, and template triggers a new
-	// entity can fire (joinListeners): entity is an id no state holds yet,
-	// "" for a template or an id list the scan can't read.
-	joinable []listenerHit
+	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one, mqttWait for an MQTT one
+	// joins, joinWaits: the other triggers and the running waits a new
+	// entity may set off, by the ids they name, "" for any (joinTokens)
+	joins     []listenerHit
+	joinWaits map[string]bool
+	joinState joinState
 }
 
 // mqttWait: the waits key of a wait_for_trigger on an MQTT topic.
 const mqttWait = "(mqtt)"
-
-// stateWait: the waits key prefix of a wait_for_trigger a new entity can
-// fire, followed by its absent entity id ("" for a template or unread list).
-const stateWait = "(state)"
-
-// joinableIDs: the entity ids a state, numeric_state, or template trigger
-// waits on, with "" for any entity (a template, an unreadable list); ok is
-// false for every other trigger. A registry id (no domain) never names a
-// new entity.
-func joinableIDs(trigger map[string]any) (ids []string, ok bool) {
-	switch firstPresent(trigger, "trigger", "platform") {
-	case "template":
-		return []string{""}, true
-	case "state", "numeric_state":
-	default:
-		return nil, false
-	}
-	list := stringList(rendered(trigger["entity_id"]))
-	if len(list) == 0 {
-		return []string{""}, true
-	}
-	for _, item := range list {
-		for _, id := range strings.Split(item, ",") {
-			switch id = strings.TrimSpace(id); {
-			case isTemplated(id):
-				ids = append(ids, "")
-			case entityIDPattern.MatchString(id):
-				ids = append(ids, id)
-			}
-		}
-	}
-	return ids, true
-}
 
 // checkEvents compares enumerated automation listeners with the live count
 // for one event type (or every type under a "timer." prefix). Listeners
@@ -193,18 +161,10 @@ func (e *tierEngine) listenerTable() *listenerTable {
 		e.gap(reasonLimitCut, "", "", fmt.Sprintf("more than %d automations", tierMaxAutomations))
 		return nil
 	}
-	var all []struct {
-		EntityID string `json:"entity_id"`
-	}
-	_ = json.Unmarshal(body, &all) // censusRows read the same list
-	present := map[string]bool{}
-	for _, st := range all {
-		present[st.EntityID] = true
-	}
 	e.s.censusReads(true)
 	e.readCensus(rows, 0, false)
 	e.s.censusReads(false)
-	table := &listenerTable{counts: map[string]int{}, hits: map[string][]listenerHit{}, waits: map[string]bool{}}
+	table := &listenerTable{counts: map[string]int{}, hits: map[string][]listenerHit{}, waits: map[string]bool{}, joinWaits: map[string]bool{}, joinState: newJoinState(body)}
 	for _, row := range rows {
 		domain, _ := splitID(row.entityID)
 		// An enabled automation this scan cannot read may hold exactly the
@@ -239,19 +199,14 @@ func (e *tierEngine) listenerTable() *listenerTable {
 			return nil // already flagged by an earlier read of this automation
 		}
 		if row.running {
-			collectWaits(cfg, table.waits)
+			collectWaits(cfg, table.waits, table.joinWaits)
 		}
 		if row.waitsOnly {
 			continue
 		}
 		for _, trigger := range flattenTriggers(firstPresent(cfg, "triggers", "trigger")) {
-			if ids, ok := joinableIDs(trigger); ok {
-				for _, id := range ids {
-					if !present[id] {
-						table.joinable = append(table.joinable, listenerHit{automation: row.entityID, entity: id})
-					}
-				}
-				continue
+			for _, id := range joinTokens(trigger) {
+				table.joins = append(table.joins, listenerHit{automation: row.entityID, entity: id})
 			}
 			if firstPresent(trigger, "trigger", "platform") == "mqtt" {
 				topic, _ := trigger["topic"].(string)
@@ -280,11 +235,6 @@ func (e *tierEngine) listenerTable() *listenerTable {
 				table.counts[name]++
 				table.hits[name] = append(table.hits[name], listenerHit{automation: row.entityID, entityFilter: entityFilter, filter: filter, entity: entity, literal: literal})
 			}
-		}
-	}
-	for key := range table.waits {
-		if id, ok := strings.CutPrefix(key, stateWait); ok && present[id] {
-			delete(table.waits, key)
 		}
 	}
 	e.listeners = table
@@ -375,20 +325,20 @@ func (e *tierEngine) readCensus(rows []*censusRow, inFlight int, warm bool) {
 
 // collectWaits adds the event types of every event trigger inside a
 // wait_for_trigger of node, the listeners a run holds while it waits, and
-// the entity ids of its state, numeric_state, and template triggers.
-func collectWaits(node any, waits map[string]bool) {
+// to joins the ids its other triggers and wait_template steps name.
+func collectWaits(node any, waits, joins map[string]bool) {
 	switch n := node.(type) {
 	case []any:
 		for _, item := range n {
-			collectWaits(item, waits)
+			collectWaits(item, waits, joins)
 		}
 	case map[string]any:
+		if _, waiting := n["wait_template"]; waiting {
+			joins[""] = true
+		}
 		for _, trigger := range flattenTriggers(n["wait_for_trigger"]) {
-			if ids, ok := joinableIDs(trigger); ok {
-				for _, id := range ids {
-					waits[stateWait+id] = true
-				}
-				continue
+			for _, id := range joinTokens(trigger) {
+				joins[id] = true
 			}
 			if firstPresent(trigger, "trigger", "platform") == "mqtt" {
 				waits[mqttWait] = true
@@ -410,7 +360,7 @@ func collectWaits(node any, waits map[string]bool) {
 			}
 		}
 		for _, value := range n {
-			collectWaits(value, waits)
+			collectWaits(value, waits, joins)
 		}
 	}
 }

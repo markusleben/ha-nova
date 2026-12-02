@@ -58,6 +58,9 @@ func (s *relaySession) helperOptions(body []byte) (json.RawMessage, error) {
 		return nil, err
 	}
 	form, err := s.optionsForm(req.EntryID)
+	if err == nil && field == "" { // a template helper: every value its form suggests (templateChanges)
+		return json.Marshal(suggestedStrings(form.body))
+	}
 	if err == nil && form.StepID != "init" {
 		err = fmt.Errorf("entry %s answered HTTP %d, %q step %q", req.EntryID, http.StatusOK, form.Type, form.StepID)
 	}
@@ -96,8 +99,8 @@ func (s *relaySession) helperEntry(entryID string) (string, error) {
 		return "", err
 	}
 	i := slices.IndexFunc(entries, func(e entryRow) bool { return e.EntryID == entryID })
-	if i < 0 || helperOptionFields[entries[i].Domain] == "" || !entries[i].SupportsOptions {
-		return "", fmt.Errorf("helper options: entry %s is not a thermostat or hygrostat helper; nothing was sent", entryID)
+	if i < 0 || helperOptionFields[entries[i].Domain] == "" && entries[i].Domain != "template" || !entries[i].SupportsOptions {
+		return "", fmt.Errorf("helper options: entry %s is not a thermostat, hygrostat, or template helper; nothing was sent", entryID)
 	}
 	domain := entries[i].Domain
 	var manifests []manifest
@@ -123,6 +126,33 @@ type optionsFormAnswer struct {
 			Suggested any `json:"suggested_value"`
 		} `json:"description"`
 	} `json:"data_schema"`
+	body json.RawMessage
+}
+
+// suggestedStrings: every string suggested_value in a form, sections included.
+func suggestedStrings(body json.RawMessage) []string {
+	var out []string
+	var walk func(any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case []any:
+			for _, item := range x {
+				walk(item)
+			}
+		case map[string]any:
+			for key, item := range x {
+				if text, ok := item.(string); ok && key == "suggested_value" {
+					out = append(out, text)
+				}
+				walk(item)
+			}
+		}
+	}
+	var form any
+	_ = json.Unmarshal(body, &form)
+	walk(form)
+	slices.Sort(out)
+	return out
 }
 
 // optionsForm starts entryID's options flow once (a retry could open a
@@ -147,6 +177,7 @@ func (s *relaySession) optionsForm(entryID string) (optionsFormAnswer, error) {
 	if err == nil {
 		_ = json.Unmarshal(data, &core)
 		_ = json.Unmarshal(core.Body, &form)
+		form.body = core.Body
 	}
 	abort := errors.New("its answer named no flow to abort")
 	if form.FlowID != "" {
