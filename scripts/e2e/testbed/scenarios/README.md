@@ -22,17 +22,21 @@ or decline.
 ```js
 export default [
   {
-    name: "open the network for a new bulb: preview, closes on its own", // what a person asked, then the outcome
+    name: "remove an old door sensor: typed, still there until the phone's OK, then gone", // what a person asked, then the outcome
     async run(t) {
-      const others = await t.keep("light.bed_light");                    // must not change
-      await t.change({ kind: "call", service: "zha.permit", data: { duration: 120 } },
-        { tier: "preview", answer: "yes" });                             // the ha_plan arguments, the tier, the person's answer
-      t.check(/* read the end state back from Home Assistant */ true, "what went wrong");
-      await others();
+      const plug = await t.keep("switch.smart_plug");                                  // beside the target: must not change
+      const device = await t.until(() => findDoor(t), "setup: no door sensor");         // setup, with a deadline
+      await t.change({ kind: "raw", requests: [{ endpoint: "ws", payload: { type: "config/device_registry/remove", device_id: device.id } }] },
+        { tier: "typed", answer: "yes",                                                 // the ha_plan arguments, the tier, the person's answer
+          held: async () => t.check(await findDoor(t), "removed before the tap") });   // nothing sent while the phone asks
+      await t.until(async () => !(await findDoor(t)), "still there");                   // the end state, read back
+      await plug();
     },
   },
 ];
 ```
+
+(From `devices.mjs`, which also undoes its setup in `finally`.)
 
 - `t.change(ha_plan arguments, { tier, answer, reasons })` plans one change
   and fails unless it plans at exactly `tier` (`ordinary`, `preview`,
@@ -41,12 +45,21 @@ export default [
   `"yes"` applies (a preview: the person's yes in chat; typed: OK on the
   linked fake iPhone), `"no"` declines (a preview is not applied; typed:
   Cancel on the phone, which must end in `CONFIRM_DECLINED`), none plans
-  only. It returns `{ plan, applied }` (the MCP envelopes).
+  only; a "yes" passes only on `verified` or `accepted`. `held` runs
+  while the phone's question is still open, before the tap. It returns
+  `{ plan, applied }` (the MCP envelopes).
 - `t.check(ok, what)` fails the scenario with `what`. `t.keep(...ids)`
   snapshots entity states and returns a check that fails if any changed.
+  `t.until(fn, what, ms)` polls until `fn` returns something truthy (a
+  device that joins, a window that closes; start from a baseline taken before
+  the change so an early join isn't missed). `t.watch(eventType)` records
+  Home Assistant events until the returned stop, for "nothing was sent".
 - Reads and setup: `t.state(id)`, `t.entity(id)` (registry row),
   `t.ha(method, path, body)` (REST), `t.ws(type, payload)` (one WebSocket
   command), `t.service(domain, service, data)`, `t.sleep(ms)`.
+- An area in `RELEASE_AREAS` (`../scenarios.mjs`) must keep its file; a
+  run without arguments fails without it. Add a new area there once it
+  counts for releases.
 - Leave the bed as `up.sh` left it: undo setup in `finally`, and check the
   undo where a later lane would trip over it. Scenarios run one after another,
   last in the job, on the phone lane's fresh Relay with the iPhone linked.
@@ -54,9 +67,9 @@ export default [
   never from what the code does today; a defect found outside the lanes adds
   the scenario that would have caught it.
 
-Every row also fails when a seeded secret (the Relay token, a Home Assistant
-token) appears in any MCP reply or in `ha-nova mcp`'s stderr, or when a
-phone check fails. The rows go to `SCENARIO_REPORT` (default
+A row also fails when a phone check fails, and the run fails when a seeded
+secret (the Relay token, a Home Assistant token, a fake phone's webhook id)
+appears anywhere in `ha-nova mcp`'s output; printed details are redacted. The rows go to `SCENARIO_REPORT` (default
 `.state/scenario-eval.json`; the workflow uploads it as
 `scenario-eval-<version>-<run>`) and, on GitHub, a table per area into the
 job summary: scenarios, passed, pass rate, wrong tier, asks (a person's

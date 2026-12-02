@@ -22,7 +22,7 @@ export default [
         const { applied } = await t.change({ kind: "raw", requests: [{ endpoint: "core", payload: { method: "POST", path: "/api/config/config_entries/options/flow", body: { handler: id, show_advanced_options: false } } }] },
           { tier: "preview", answer: "yes" });
         flow = JSON.stringify(applied).match(/"flow_id":"([0-9a-zA-Z]+)"/)?.[1];
-        t.check(flow, "the apply names no open dialog (flow_id)");
+        t.check(flow && JSON.stringify(applied).includes('"type":"form"'), "the apply names no open dialog form (flow_id, type form)");
         await t.ha("DELETE", "/api/config/config_entries/options/flow/" + flow);
         flow = undefined;
         t.check(JSON.stringify(await entryOf(t, id)) === JSON.stringify(before), "the thermostat's entry changed");

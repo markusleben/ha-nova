@@ -223,9 +223,11 @@ export async function answered(ask, answer = 0) {
 // Taps the next question, wherever the Relay asks (rc-lane), after ms of its
 // own: a person who answers late (rc-lane's late tap, #1183). It takes the
 // question's result, so the clear before the next question is that result's.
-// answer 1 taps Cancel (scenarios.mjs).
-export async function approve(ms, after = 0, answer = 0) {
+// answer 1 taps Cancel; held runs while the question is still open
+// (scenarios.mjs: nothing was sent before the tap).
+export async function approve(ms, after = 0, answer = 0, held = async () => {}) {
   const push = await nextPush({ ms });
+  await held(push);
   await sleep(after);
   await tap(push, answer);
   await answered(push, answer);

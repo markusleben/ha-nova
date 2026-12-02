@@ -13,7 +13,7 @@ export default [
     async run(t) {
       const before = await t.entity(LAMP);
       const wasExposed = await exposed(t, LAMP);
-      const reading = await t.keep("light.bed_light");
+      const follower = await t.keep("automation.b_living_room_light_follows"); // its last_triggered too
       try {
         await t.ws("homeassistant/expose_entity", { assistants: ["conversation"], entity_ids: [LAMP], should_expose: false });
         await t.change(update({ entity_id: LAMP, name: "Eval Sofa Lamp" }), { tier: "ordinary", answer: "yes" });
@@ -25,7 +25,7 @@ export default [
         t.check((await t.entity(RENAMED)).area_id === room, `the lamp is not in ${room}`);
         await t.change(expose(RENAMED, true), { tier: "preview", answer: "yes" });
         t.check(await exposed(t, RENAMED), "Assist can't use the lamp");
-        await reading();
+        await follower();
       } finally { // the lamp as up.sh left it, whatever failed
         const id = (await t.entity(RENAMED).catch(() => null)) ? RENAMED : LAMP;
         await t.ws("config/entity_registry/update", { entity_id: id, new_entity_id: LAMP, name: before.name, area_id: before.area_id }).catch(() => {});
