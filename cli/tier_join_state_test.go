@@ -98,6 +98,9 @@ func TestTemplateRefs(t *testing.T) {
 		"{{ x | is_state('on') }}":                                     true,
 		"{% from 'tools.jinja' import check %}{{ check() }}":           true,
 		"{{ states['sensor.' ~ name] }}":                               true,
+		"{{ is_state('binary_sensor.' ~ 'old_contact', 'on') }}":       true,
+		"{{ states('sensor.' + suffix) }}":                             true,
+		"{{ is_state(\"sensor.a\", \"on\") and states('sensor.b') }}":  false,
 	} {
 		ids, dynamic := templateRefs(text)
 		if dynamic != want || slices.ContainsFunc(ids, func(id string) bool { return strings.HasPrefix(id, "this.") || strings.HasPrefix(id, "trigger.") }) {

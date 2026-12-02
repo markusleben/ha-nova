@@ -60,7 +60,26 @@ func (j joinState) settle() {
 // dynamicTemplate: a template that picks entities at runtime: a whole
 // domain, a list filter, an area, device, label, or integration's
 // entities, or a state read whose id is no literal.
-var dynamicTemplate = regexp.MustCompile(`states\s*[|\[]|states\.[a-z_]+\s*([^.a-z_\s]|$)|expand\(|_entities\(|(states|is_state|state_attr|is_state_attr|has_value|state_translated)\(\s*[^'"\s]|\|\s*(states|is_state|is_state_attr|state_attr|has_value|expand)\b|['"](states|is_state|is_state_attr|state_attr|has_value)['"]|\{%-?\s*(from|import|include)\b`)
+var dynamicTemplate = regexp.MustCompile(`states\s*[|\[]|states\.[a-z_]+\s*([^.a-z_\s]|$)|expand\(|_entities\(|\|\s*(states|is_state|is_state_attr|state_attr|has_value|expand)\b|['"](states|is_state|is_state_attr|state_attr|has_value)['"]|\{%-?\s*(from|import|include)\b`)
+
+// stateCall: a state read; literalArg: its argument when that is exactly
+// one quoted entity id.
+var (
+	stateCall  = regexp.MustCompile(`\b(states|is_state|state_attr|is_state_attr|has_value|state_translated)\(\s*`)
+	literalArg = regexp.MustCompile(`^(?:'([^'"]*)'|"([^'"]*)")\s*[,)]`)
+)
+
+// literalReads: every state read in text names one literal entity id; a
+// computed one ('binary_sensor.' ~ name) may read any entity.
+func literalReads(text string) bool {
+	for _, at := range stateCall.FindAllStringIndex(text, -1) {
+		m := literalArg.FindStringSubmatch(text[at[1]:])
+		if m == nil || !entityIDPattern.MatchString(m[1]+m[2]) {
+			return false
+		}
+	}
+	return true
+}
 
 // notEntity: a dotted token that is a template variable, not an entity id.
 func notEntity(token string) bool {
@@ -74,7 +93,7 @@ func templateRefs(text string) ([]string, bool) {
 	text = strings.ToLower(text)
 	ids := slices.DeleteFunc(entityToken.FindAllString(strings.ReplaceAll(text, "states.", ""), -1), notEntity)
 	slices.Sort(ids)
-	return slices.Compact(ids), dynamicTemplate.MatchString(text)
+	return slices.Compact(ids), dynamicTemplate.MatchString(text) || !literalReads(text)
 }
 
 // derivedSources: helpers whose state follows other entities they don't
