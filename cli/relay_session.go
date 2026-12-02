@@ -50,7 +50,7 @@ var readOnlyWSTypes = map[string]bool{
 	// the ids Home Assistant would give entities from their current names,
 	// in exactly one shape (automaticIDsRead): the ids offer after a rename.
 	"config/entity_registry/get_automatic_entity_ids": true,
-	"blueprint/substitute":               true,
+	"blueprint/substitute":                            true,
 	// The config Home Assistant has LOADED for an automation/script, by
 	// entity_id: YAML and package items without a UI config too.
 	"automation/config": true,

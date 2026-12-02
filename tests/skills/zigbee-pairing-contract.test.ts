@@ -32,17 +32,20 @@ describe("Zigbee pairing (pairing.md)", () => {
     expect(pairing).toContain("120 seconds by default; up to 254 when the user asks for longer.");
     expect(pairing).toContain("never longer than 254 seconds, never chained or \"always open\"");
     expect(pairing).toContain("Show the CLI's `say` and follow its `next_step`");
+    expect(pairing).toContain("The preview names the length, not a clock time");
+    expect(pairing).toContain("A `GATE_DISAGREES` answer: the NOVA App needs its update first (`ha-nova update`); nothing was sent.");
+    expect(pairing).toContain("The window starts when the call succeeds: ZHA's answer, or for Zigbee2MQTT a fresh listen on `bridge/info` showing `permit_join: true`. Without that, say the network didn't confirm it is open and stop.");
   });
 
   it("finds a new device only from a successful read and asks when two joined", () => {
     expect(pairing).toContain("A failed or empty read proves nothing: never say \"joined\" or \"nothing joined\" from it.");
     expect(pairing).toContain("A device that joined before the first watch read counts the same.");
-    expect(pairing).toContain("Two or more: list them and ask which is which.");
+    expect(pairing).toContain("Two or more: close first (step 7), then list them and ask which is which.");
     expect(pairing).toContain("Speak at most every 30 seconds");
   });
 
   it("closes early and never retries an unknown outcome", () => {
-    expect(pairing).toContain("Once the number of devices the user wanted has joined, close");
+    expect(pairing).toContain("As soon as the number of devices the user wanted has appeared, close");
     expect(pairing).toContain("An open or close whose outcome is unknown is never retried or extended");
     expect(pairing).toContain("A publish the broker took is not the bridge's answer.");
   });
@@ -54,6 +57,12 @@ describe("Zigbee pairing (pairing.md)", () => {
   it("says when nothing joined and offers one more try", () => {
     expect(pairing).toContain("too far from the hub or a router, not in pairing mode, still paired elsewhere (reset it), a weak battery");
     expect(pairing).toContain("Offer one more try");
+    expect(pairing).toContain("say no new device appeared in Home Assistant");
+  });
+
+  it("removes only where the protected-device guard runs", () => {
+    expect(pairing).toContain("ZHA: `ha-nova:organize` → device delete");
+    expect(pairing).toContain("Zigbee2MQTT: its own UI (Remove); HA NOVA doesn't remove through the bridge yet.");
   });
 
   it("answers whether it is open only from the bridge or this conversation", () => {
@@ -66,13 +75,15 @@ describe("adopt, name, and ids (add-device.md)", () => {
 
   it("adopts an inbox device as one repair plan", () => {
     expect(add).toContain("An integration's inbox device is a Repairs issue");
-    expect(add).toContain("`\"steps\": [\"set_name\"]`");
+    expect(add).toContain('`"steps":[{"step_id":"set_name","body":{"device_name":"<name>"}}]` beside the repair start\'s `body`; one confirmation');
+    expect(flat("skills/organize/SKILL.md")).toContain("A Zigbee device: `../integration-setup/pairing.md` → Remove.");
+    expect(flat("skills/fallback/SKILL.md")).toContain("| Zigbee pairing (ZHA, Zigbee2MQTT): open, close, status, remove | Covered | integration-setup (`pairing.md`) |");
   });
 
   it("continues a discovery instead of starting a second flow", () => {
     expect(add).toContain("Continue its `flow_id`; never start a second `{\"handler\": …}` flow");
-    expect(add).toContain("Step `confirm` (Home Assistant's shared discovery confirm): one preview of POST `{}`");
-    expect(add).toContain("Any other step: `SKILL.md` → Iterate live steps; a GET runs a step too.");
+    expect(add).toContain("Every step: `SKILL.md` → Iterate live steps, one preview per form");
+    expect(add).toContain("matches the device the user means, even when only one is there");
   });
 
   it("finds the adopted device by its singular entry first (#1338 review)", () => {
@@ -84,6 +95,8 @@ describe("adopt, name, and ids (add-device.md)", () => {
   it("names and places in one item at the CLI's tier", () => {
     expect(add).toContain("\"name_by_user\":\"<name>\",\"area_id\":\"<area_id>\"");
     expect(add).toContain("A name and room the user already gave are used, never asked again.");
+    expect(add).toContain("with only what the user asked for: name, room, or both");
+    expect(flat("skills/organize/SKILL.md")).toContain("rename (ids offer: `../integration-setup/add-device.md`)");
     expect(add).toContain("Promise no second ask the CLI didn't show.");
   });
 

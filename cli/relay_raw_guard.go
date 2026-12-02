@@ -99,6 +99,9 @@ func checkRawRelayRequest(endpoint string, body []byte) error {
 				return err
 			}
 		}
+		if payload["type"] == "config/entity_registry/get_automatic_entity_ids" && gateDuplicateKeys(body) {
+			return rawRefusal("an automatic entity id read naming a key twice", "send each key once")
+		}
 		if _, typed := payload["type"]; typed || !hasMessage {
 			return checkRawWS(payload)
 		}

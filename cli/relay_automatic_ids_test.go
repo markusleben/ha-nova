@@ -30,4 +30,8 @@ func TestAutomaticEntityIDsReadHasOneShape(t *testing.T) {
 			t.Errorf("%s passes: raw %v, read %v, gate %v", name, raw, read, recognized)
 		}
 	}
+	twice := `{"type":"config/entity_registry/get_automatic_entity_ids","entity_ids":["light.a"],"entity_ids":["light.b"]}`
+	if checkRawRelayRequest("ws", []byte(twice)) == nil || !gateDuplicateKeys([]byte(twice)) {
+		t.Error("a key named twice passes the raw route or the gate") // the gate refuses any body naming a key twice before it rates it
+	}
 }

@@ -42,7 +42,7 @@ var rawWSAllowed = map[string]string{
 	"config/entity_registry/list":    rawWSRead, "config/entity_registry/list_for_display": rawWSRead,
 	"config/entity_registry/get": rawWSRead, "config/entity_registry/get_entries": rawWSRead,
 	"config/entity_registry/get_automatic_entity_ids": rawWSRead, // HA's own new ids for a renamed device's entities (automaticIDsRead)
-	"config/device_registry/list": rawWSRead, "config/device_registry/list_composite_splits": rawWSRead,
+	"config/device_registry/list":                     rawWSRead, "config/device_registry/list_composite_splits": rawWSRead,
 	"config/area_registry/list": rawWSRead, "config/floor_registry/list": rawWSRead,
 	"config/label_registry/list": rawWSRead, "config/category_registry/list": rawWSRead,
 	"search/related": rawWSRead, "trace/list": rawWSRead, "trace/get": rawWSRead,
