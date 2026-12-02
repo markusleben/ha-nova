@@ -83,7 +83,8 @@ func runChatAppsCommand(paths runtimePaths, args []string) int {
 	}
 	url := ""
 	local, why := setupLinkRemoteOrigin(cfg)
-	if base := chatAppsBase(chatAppsLinkOrigin(cfg, local, why), ha.externalURL); base != "" {
+	linkOrigin := chatAppsLinkOrigin(cfg, local, why)
+	if base := chatAppsBase(linkOrigin, ha.externalURL); base != "" {
 		url = base + chatAppsConnectorPath
 	}
 	switch action {
@@ -99,8 +100,11 @@ func runChatAppsCommand(paths runtimePaths, args []string) int {
 			fmt.Fprintln(out, "  Chat apps aren't running in Home Assistant. To turn them on: ha-nova chat-apps on")
 		case url != "":
 			printChatAppsHowTo(out, url)
-			if why != nil {
+			switch {
+			case why != nil && linkOrigin != "": // a failed read leaves only the saved Link origin, which chatAppsBase prefers
 				fmt.Fprintf(out, "  HA NOVA couldn't check Home Assistant Link from this computer just now, so this is the Link address saved when you set it up.\n  Details for support: %s\n", why)
+			case why != nil:
+				fmt.Fprintf(out, "  Details for support: %s\n", why)
 			}
 		default:
 			renderSetupParagraph(out, setupT("setup.chat.on_noaddress"), setupT("setup.chat.off_hint"))
