@@ -97,7 +97,7 @@ Render the Report shape (output-cards.md). For a listen: the topic, the window l
 
 - Drafts follow `../ha-nova/smallest-solution.md`: the complete requested outcome in the simplest safe design, nothing speculative.
 
-- Retained publishes and command/`set` topics take the one-time code; the CLI puts every publish on the typed tier.
+- Retained publishes and command/`set` topics take the one-time code; the CLI puts every publish on the typed tier, except Zigbee2MQTT's permit_join (`../integration-setup/pairing.md`).
 - Never publish to `homeassistant/...` discovery topics unless the user explicitly asks and understands that it can create or delete entities.
 
 ## Guardrails

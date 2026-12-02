@@ -88,6 +88,24 @@ func TestDeviceRemovalOnAnOlderGateSendsNothing(t *testing.T) {
 	}
 }
 
+// Rolled back to an App whose gate previews every ZHA join (before 0.39),
+// a join that can set off an unlock fails closed: this computer holds it,
+// the App doesn't, so the network stays closed.
+func TestZigbeeJoinOnAnOlderGateSendsNothing(t *testing.T) {
+	f := newFakeHA()
+	joinUnlocks("device_registry_updated")(f)
+	g := &fakeGate{notNeeded: true}
+	h := gatedHarness(t, f, g)
+	plan := h.plan("zha.permit", "--set", "duration=120")
+	if plan.Tier != "typed" || !strings.Contains(","+reasonCodes(plan)+",", ","+reasonAccessLock+",") {
+		t.Fatalf("tier %s reasons %+v", plan.Tier, plan.Reasons)
+	}
+	exit, env := h.run(runApplyCommand, "--plan", plan.Plan.ID)
+	if _, _, sends := g.snapshot(); exit != verbExitRefused || env.Error == nil || env.Error.Code != "GATE_DISAGREES" || len(sends) != 0 || len(h.posts()) != 0 {
+		t.Fatalf("exit %d %+v sends %+v posts %+v", exit, env.Error, sends, h.posts())
+	}
+}
+
 // Through apply, the App's version comes from the ask's own answer: an
 // older App is told to update, though apply asks before any other read.
 func TestGateDisagreesThroughApplyNamesOlderApp(t *testing.T) {
