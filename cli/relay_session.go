@@ -47,6 +47,9 @@ var readOnlyWSTypes = map[string]bool{
 	// find alias fallback: get_entries returns extended rows incl. aliases
 	// (the list endpoints carry none).
 	"config/entity_registry/get_entries": true,
+	// the ids Home Assistant would give entities from their current names,
+	// in exactly one shape (automaticIDsRead): the ids offer after a rename.
+	"config/entity_registry/get_automatic_entity_ids": true,
 	"blueprint/substitute":               true,
 	// The config Home Assistant has LOADED for an automation/script, by
 	// entity_id: YAML and package items without a UI config too.
@@ -321,7 +324,7 @@ func checkReadOnlyRequest(endpoint string, payload map[string]any) error {
 		return fmt.Errorf("read verbs only send core GET /api/...; refused %q %q, nothing was sent", method, path)
 	case "ws":
 		forced := payload["force"] == true // lovelace/config with force re-reads YAML from disk: never sent
-		if wsType, _ := payload["type"].(string); readOnlyWSTypes[wsType] && !(wsType == "lovelace/config" && forced) {
+		if wsType, _ := payload["type"].(string); readOnlyWSTypes[wsType] && !(wsType == "lovelace/config" && forced) && automaticIDsRead(payload) {
 			return nil
 		}
 		return fmt.Errorf("WS type %q is not on the read-only allowlist; nothing was sent", payload["type"])
