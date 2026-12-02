@@ -482,6 +482,9 @@ describe("release contract", () => {
     expect(testbed).toContain('TESTBED_FILES: "1"');
     expect(testbed).toContain("node scripts/e2e/testbed/gate.mjs");
     expect(testbed).toContain("! grep -q '^WARN'");
+    // The scenario eval rides in the same run: a wrong-tier row fails the tag.
+    expect(testbed).toContain("node scripts/e2e/testbed/scenarios.mjs");
+    expect(releasing).toContain("scenario eval at 100 % in every area");
     const gate = readFileSync("scripts/e2e/testbed/gate.mjs", "utf8");
     expect(gate).toContain("readwrite roundtrip");
   });
