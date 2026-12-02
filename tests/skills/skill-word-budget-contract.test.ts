@@ -123,6 +123,8 @@ const STANDALONE_MARKDOWN = new Set([
   "skills/hacs/hacs-commands.md",
   "skills/health/availability-analysis.md",
   "skills/health/checkup.md",
+  "skills/integration-setup/add-device.md",
+  "skills/integration-setup/pairing.md",
   "skills/maintenance/maintenance-reference.md",
   "skills/migrate/source-mappings.md",
   "skills/organize/display-fields.md",

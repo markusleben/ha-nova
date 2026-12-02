@@ -84,7 +84,8 @@ For every Relay-Ready call in this skill:
 | Apps / Supervisor: store, install, uninstall, settings, auto-update, system and storage info (`../updates/apps.md`; start/stop/restart and host reboot: `service-call`; repositories, DNS, network, OS, and Supervisor settings stay in the HA UI: Settings > Apps, Settings > System) | Covered | updates |
 | HACS (registration, download, version switching, uninstall, migration) | Covered | hacs |
 | Marketplace (built-in HACS, Home Assistant 2026.11+): inventory; installs, updates, and removals as Home Assistant steps | Covered read-only | hacs |
-| Zigbee / Z-Wave pairing and config | External | -- (pairing: not in HA NOVA yet, see below; MQTT-level inspection of a Zigbee2MQTT setup: `mqtt`) |
+| Zigbee pairing: open, close, status, remove | Covered | integration-setup |
+| Z-Wave / Matter pairing; radio network config | External | -- (see below) |
 | Zigbee / Z-Wave network status (read-only device list / network reads) | Relay-Ready | this skill; Z2M bridge topics: `mqtt` |
 | Alarm / lock code management (lock user codes, alarm PINs) | External | -- (Home Assistant UI; codes never enter chat) |
 | Integration entry lifecycle (remove, reload, subentry add/reconfigure/rename/delete) | Covered | integration-setup |
@@ -170,11 +171,11 @@ as the Marketplace: hand off the same way (never probe `marketplace/*` here);
 `ha-nova:hacs` reads its inventory and gives the Home Assistant steps for the
 rest.
 
-### Zigbee / Z-Wave / Matter Pairing and Network Configuration -- EXTERNAL
+### Z-Wave / Matter Pairing and Network Configuration -- EXTERNAL
 
-HA NOVA doesn't pair radio devices yet (ZHA, Zigbee2MQTT, Z-Wave JS, Matter). Say exactly that; never claim pairing is impossible or needs special hardware access.
+Zigbee (ZHA, Zigbee2MQTT): `ha-nova:integration-setup` pairs it. HA NOVA doesn't pair Z-Wave or Matter devices yet. Say exactly that; never claim pairing is impossible or needs special hardware access.
 
-**Alternative:** in Home Assistant, Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device. Matter: do this in the Home Assistant phone app, close to the device (it uses Bluetooth). Zigbee2MQTT: in its own web interface, press Permit join (All).
+**Alternative:** in Home Assistant, Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device. Matter: do this in the Home Assistant phone app, close to the device (it uses Bluetooth).
 
 **Search:** `home assistant zigbee2mqtt zha zwave matter network configuration 2026`
 

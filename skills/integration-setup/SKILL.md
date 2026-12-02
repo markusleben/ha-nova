@@ -83,9 +83,10 @@ Cancel: DELETE only this skill's unfinished flow. Never delete a pre-existing re
 
 ### Add a Device
 
-- discovered, cloud, network: the add flow above;
-- Zigbee, Z-Wave, Matter: not paired by HA NOVA yet; name the step: Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device (Matter: phone app near the device; Zigbee2MQTT: Permit join);
-- then offer rooms and names (`ha-nova:organize`).
+- a discovered or inbox device: `add-device.md`; cloud, network: the add flow above;
+- Zigbee (ZHA, Zigbee2MQTT): `pairing.md`;
+- Z-Wave, Matter: not paired by HA NOVA yet; Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device (Matter: phone app);
+- then name and room: `add-device.md` → Name and Room.
 
 ### Options, Reconfigure, and Reload
 

@@ -12,6 +12,7 @@ node scripts/e2e/testbed/gate.mjs          # the gate lane: approvals on the pho
 node scripts/e2e/testbed/ask-count.mjs     # how often a person answers per action, per friction-table row (needs Docker)
 node scripts/e2e/testbed/www-media.mjs     # www pictures: delete, undo, community, copy limit (same bed)
 node scripts/e2e/testbed/marketplace.mjs   # Marketplace: typed install, the warning only for the App's user, gate holds and refusals
+node scripts/e2e/testbed/scenarios.mjs     # scenario eval: a pass rate per capability area, wrong tier fails (scenarios/README.md)
 node scripts/e2e/testbed/agent-updates.mjs # update advisor: an agent checks before installing and after (headless Claude test account)
 node scripts/e2e/testbed/checkup.mjs       # system check-up: the map section on the bed (no Supervisor), log facts as counts
 node scripts/e2e/testbed/agent-checkup.mjs # system check-up: an agent answers "is my HA OK, would my backup work" and changes nothing
@@ -333,7 +334,7 @@ red opens a "Test bed fails on Home Assistant <version>" issue.
 `packages/commands.yaml`), `up.sh`, `seed.mjs` (LLAT, MQTT config entry,
 floors/areas/labels, registry edits, summary, phone fixture), `cli.sh`,
 `verify.sh`, `phone.mjs` + `push.py` (phone lane), `gate.mjs` (gate lane), `ask-count.mjs` + `app-relay.mjs` (ask count), `www-media.mjs` (www pictures), `chat-files.mjs` +
-`docker-compose.files.yml`, `calm.mjs` (real-home checks), `agent.mjs` +
+`docker-compose.files.yml`, `calm.mjs` (real-home checks), `scenarios.mjs` + `scenarios/` (scenario eval), `agent.mjs` +
 `agent-unlock.mjs`, `agent-statistics.mjs` (agent runs),
 `down.sh`.
 

@@ -17,7 +17,7 @@ Organization and registry metadata only:
 - categories: list/create/update/delete
 - entity metadata updates: rename, move to area, assign/clear/add/remove labels, assign/remove categories, disable AND re-enable, hide, aliases, icon, "Show as", display precision, unit
 - entity category assignment/removal per scope
-- device metadata updates: rename, move to area, assign/clear/add/remove labels, disable
+- device metadata updates: rename (ids offer: `../integration-setup/add-device.md`), move to area, assign/clear/add/remove labels, disable
 - device delete
 
 Device categories do not exist; offer entity categories instead.
@@ -27,7 +27,7 @@ Not in scope:
 - zones, persons, tags (`ha-nova:admin`)
 - energy management (`ha-nova:energy`) or calendar management (`ha-nova:calendar`)
 
-Hand off per line; anything else goes to `ha-nova:fallback`.
+Hand off per line; anything else: `ha-nova:fallback`.
 
 ## Bootstrap (once per session)
 
@@ -99,11 +99,11 @@ Refused here: disabling or enabling a lock, alarm panel, or cover; a device with
 
 Re-ENABLING a registry-disabled item depends on WHO disabled it (`disabled_by`): `"user"` or `"integration"` (disabled by default) → the write `{"disabled_by": null}` on the entity record; `"device"` → the entity follows its parent — re-enable the DEVICE record (`{"disabled_by": null}` on the device registry entry, same preview/consumer rules as a device-level disable), never the entity alone; `"config_entry"` (the integration is disabled) → enable the integration itself (`ha-nova:integration-setup`), never the entity. Then read the response: `require_restart: true` → it appears after a restart; `reload_delay: <seconds>` → after ~that delay; never actuate the freshly enabled entity from this skill.
 
-Two or more renames: `../ha-nova/safe-refactoring.md` → Rename Scheme, not this. `new_entity_id` and `disabled_by` are NOT low-risk metadata: a rename or disable breaks every automation, scene, script, dashboard, and template that references the entity. Before either, run WS `search/related` on the entity — for a DEVICE-level `disabled_by`, expand the device to its entities first (entity registry by `device_id`, child devices' too) and run `search/related` per entity, because the device relation itself does not collect the child entities' consumers — and name the union of consumers in the preview — and say that it covers automations, scripts, groups, persons, and scenes only, not templates or dashboards (`ha-nova get <entity_id> --references` reads those too). After a rename, offer to update the found consumers through their owning skills. Before either write, capture the auto config snapshot of the record actually being mutated — the entity's registry fields for a rename/entity disable, the DEVICE registry record for a device-level `disabled_by` (category `metadata`, `../ha-nova/config-snapshots.md`; on capture failure follow its capture-failure stop). For a RENAME, store the target `new_entity_id` with the old record: restore finds it under the new id and renames it back; otherwise restore writes the fields back in place.
+Two or more renames: `../ha-nova/safe-refactoring.md` → Rename Scheme, not this. `new_entity_id` and `disabled_by` are NOT low-risk metadata: a rename or disable breaks every automation, scene, script, dashboard, and template that references the entity. Before either, run WS `search/related` on the entity — for a DEVICE-level `disabled_by`, expand the device to its entities first (entity registry by `device_id`, child devices' too) and run `search/related` per entity, because the device relation does not collect the child entities' consumers — name the union of consumers in the preview, and say it covers automations, scripts, groups, persons, and scenes only, not templates or dashboards (`ha-nova get <entity_id> --references` reads those too). After a rename, offer to update the found consumers through their owning skills. Before either write, capture the auto config snapshot of the record being mutated — the entity's registry fields for a rename/entity disable, the DEVICE registry record for a device-level `disabled_by` (category `metadata`, `../ha-nova/config-snapshots.md`; on capture failure follow its capture-failure stop). For a RENAME, store the target `new_entity_id` with the old record: restore finds it under the new id and renames it back; otherwise restore writes the fields back.
 
 ## Delete a Device
 
-HA 2026.9+ (`get_config`; older: **Settings > Devices & services**); the owning entry (`config_entries/get`) needs `supports_remove_device: true`. Refused as for a device disable; also HA NOVA's App. Preview the device, child devices (`parent_device_id`), their entities (same entry and subentry: deleted; others: unlinked), and consumers: `search/related` per device and entity. One `ha-nova plan raw --file <requests.json>`: a `backups` save (`metadata`, `../ha-nova/config-snapshots.md`: full device and entity registry rows), then `{"endpoint":"ws","payload":{"type":"config/device_registry/remove","device_id":"<id>"}}`; `ha-nova apply` per its `next_step`. Unsupported or refused: offer the HA UI or removing its integration entry (`ha-nova:fallback`, own preview: all its devices go). No undo (the copy is a record only); offer `ha-nova:backup` first. Verify it is gone.
+HA 2026.9+ (`get_config`; older: **Settings > Devices & services**); the owning entry (`config_entries/get`) needs `supports_remove_device: true`. Refused as for a device disable; also HA NOVA's App. Preview the device, child devices (`parent_device_id`), their entities (same entry and subentry: deleted; others: unlinked), and consumers: `search/related` per device and entity. One `ha-nova plan raw --file <requests.json>`: a `backups` save (`metadata`, `../ha-nova/config-snapshots.md`: full device and entity registry rows), then `{"endpoint":"ws","payload":{"type":"config/device_registry/remove","device_id":"<id>"}}`; `ha-nova apply` per its `next_step`. Unsupported or refused: offer the HA UI or removing its integration entry (`ha-nova:fallback`, own preview: all its devices go). No undo (the copy is a record only); offer `ha-nova:backup` first. Verify it is gone. A Zigbee device: `../integration-setup/pairing.md` → Remove.
 
 ## Output Format
 

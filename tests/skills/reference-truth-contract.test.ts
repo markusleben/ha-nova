@@ -81,10 +81,11 @@ describe("fallback capability map is complete and truthful (#516)", () => {
     expect(row).not.toContain("Roadmap");
   });
 
-  it("says radio pairing isn't in HA NOVA yet, never that it can't be done (#980)", () => {
-    // zha/devices/permit, zwave_js/add_node, matter/commission are plain WS
-    // commands: no coordinator or hardware access is involved.
-    expect(flat(fallback)).toContain("HA NOVA doesn't pair radio devices yet");
+  it("routes Zigbee pairing and says Z-Wave and Matter pairing isn't in HA NOVA yet, never that it can't be done (#980)", () => {
+    // zwave_js/add_node and matter/commission are plain WS commands: no
+    // coordinator or hardware access is involved. Zigbee pairs since 0.39.
+    expect(flat(fallback)).toContain("Zigbee (ZHA, Zigbee2MQTT): `ha-nova:integration-setup` pairs it.");
+    expect(flat(fallback)).toContain("HA NOVA doesn't pair Z-Wave or Matter devices yet");
     expect(flat(fallback)).toContain("Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device");
     expect(fallback).not.toMatch(/coordinator access|not an API surface/);
   });

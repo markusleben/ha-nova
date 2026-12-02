@@ -159,7 +159,9 @@ deploy or tag.
    It proves the safety check's refusals only. The approval itself (a typed
    write, delete, and unlock that run only after a tap on the linked phone)
    is proven on the test bed's gate lane, so every release also needs one green `testbed-ha-stable.yml` run (dispatched, not the weekly cron) on the commit being tagged,
-   with no WARN row in its gate lane:
+   with no WARN row in its gate lane and its scenario eval at 100 % in every area
+   with no wrong-tier row (the job summary's table; the release-prep PR body
+   states those pass rates from a dispatch on the train):
    ```bash
    gh workflow run testbed-ha-stable.yml --ref main
    gh run list --workflow testbed-ha-stable.yml --event workflow_dispatch --commit <reviewed-merge-sha>
