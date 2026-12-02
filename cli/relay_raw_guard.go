@@ -99,6 +99,9 @@ func checkRawRelayRequest(endpoint string, body []byte) error {
 				return err
 			}
 		}
+		if payload["type"] == "config/entity_registry/get_automatic_entity_ids" && gateDuplicateKeys(body) {
+			return rawRefusal("an automatic entity id read naming a key twice", "send each key once")
+		}
 		if _, typed := payload["type"]; typed || !hasMessage {
 			return checkRawWS(payload)
 		}
@@ -237,6 +240,9 @@ func checkRawWS(message map[string]any) error {
 	}
 	if refusal := rawURLSecret(wsType, message); refusal != nil {
 		return refusal
+	}
+	if !automaticIDsRead(message) {
+		return rawRefusal("an automatic entity id read in another shape", `send exactly {"type":"config/entity_registry/get_automatic_entity_ids","entity_ids":["<entity_id>", ...]}`)
 	}
 	switch wsType {
 	case "config/device_registry/remove":
@@ -405,4 +411,23 @@ func rawRelayRead(endpoint string, body []byte) bool {
 		return rawSupervisorRead(payload)
 	}
 	return false
+}
+
+// automaticIDsRead: false only for config/entity_registry/get_automatic_entity_ids
+// in any shape but {type, entity_ids: [entity ids]} (no overrides): the
+// ids offer after a device rename (docs/work/2026-11-30-ids-from-device-name-spec.md).
+func automaticIDsRead(message map[string]any) bool {
+	if message["type"] != "config/entity_registry/get_automatic_entity_ids" {
+		return true
+	}
+	ids, isList := message["entity_ids"].([]any)
+	if len(message) != 2 || !isList || len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		if text, isText := id.(string); !isText || !entityIDPattern.MatchString(text) {
+			return false
+		}
+	}
+	return true
 }

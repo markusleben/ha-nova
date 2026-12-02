@@ -191,7 +191,7 @@ describe("ha-nova contract", () => {
       "- entity metadata updates: rename, move to area, assign/clear/add/remove labels, assign/remove categories, disable AND re-enable, hide, aliases",
     );
     expect(organize).toContain(
-      "- device metadata updates: rename, move to area, assign/clear/add/remove labels, disable",
+      "- device metadata updates: rename (ids offer: `../integration-setup/add-device.md`), move to area, assign/clear/add/remove labels, disable",
     );
     expect(organize).toContain(
       "area: `name`, `floor_id`, `icon`, `picture`, `aliases`",
