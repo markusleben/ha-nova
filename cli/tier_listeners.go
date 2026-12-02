@@ -157,7 +157,11 @@ func (e *tierEngine) listenerTable() *listenerTable {
 	e.s.censusReads(true)
 	e.readCensus(rows, 0, false)
 	e.s.censusReads(false)
-	table := &listenerTable{counts: map[string]int{}, hits: map[string][]listenerHit{}, waits: map[string]bool{}, changed: configLastChanged(body)}
+	table := &listenerTable{counts: map[string]int{}, hits: map[string][]listenerHit{}, waits: map[string]bool{}}
+	if table.changed, err = configLastChanged(body); err != nil {
+		e.readFailed("", "", "automation scan")
+		return nil
+	}
 	for _, row := range rows {
 		domain, _ := splitID(row.entityID)
 		// An enabled automation this scan cannot read may hold exactly the

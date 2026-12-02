@@ -105,27 +105,33 @@ func zigbeePermitInvalid(req planCallRequest) error {
 	return nil
 }
 
-// configLastChanged: every automation's and script's last_changed in a state
-// list (GET /api/states).
-func configLastChanged(body json.RawMessage) map[string]string {
+// configLastChanged: every automation's and script's last_changed and run
+// count in a state list (GET /api/states); an off automation started by
+// hand changes only its run count. A list that doesn't decode is an error.
+func configLastChanged(body json.RawMessage) (map[string]string, error) {
 	var states []struct {
 		EntityID    string `json:"entity_id"`
 		LastChanged string `json:"last_changed"`
+		Attributes  struct {
+			Current any `json:"current"`
+		} `json:"attributes"`
 	}
-	_ = json.Unmarshal(body, &states) // censusRows read the same list
+	if err := json.Unmarshal(body, &states); err != nil {
+		return nil, err
+	}
 	changed := map[string]string{}
 	for _, st := range states {
 		if domain, _ := splitID(st.EntityID); domain == "automation" || domain == "script" {
-			changed[st.EntityID] = st.LastChanged
+			changed[st.EntityID] = fmt.Sprintf("%s|%v", st.LastChanged, st.Attributes.Current)
 		}
 	}
-	return changed
+	return changed, nil
 }
 
 // recheckJoin reads the state list once more, past the memo, before a plan
 // that opens or closes a network is sealed: an automation or script that
-// was reloaded, added, or removed since the census was never classified,
-// so that is a gap.
+// was reloaded, added, removed, or started since the census was never
+// classified, so that is a gap.
 func (e *tierEngine) recheckJoin() {
 	if len(e.joined) == 0 || e.listeners == nil {
 		return
@@ -141,11 +147,15 @@ func (e *tierEngine) recheckJoin() {
 	if err == nil {
 		err = stateListError(core.Status, core.Body, nil)
 	}
+	var now map[string]string
+	if err == nil {
+		now, err = configLastChanged(core.Body)
+	}
 	if err != nil {
 		e.readFailed("", viaListenerScan, "automations before sealing")
 		return
 	}
-	if !maps.Equal(configLastChanged(core.Body), e.listeners.changed) {
+	if !maps.Equal(now, e.listeners.changed) {
 		e.gap(reasonListener, "", viaListenerScan, "an automation or script changed since the census")
 	}
 }
@@ -166,17 +176,44 @@ var joinEvents = map[string][]string{
 // disarm) makes opening or closing the network typed (decision A,
 // 2026-12-02). Automations come from the census (each enabled or running
 // one); scripts from the state list, each read within the consumer budget.
-// An unreadable census, or one over the read budget, is typed. Known
-// limit: a listener outside automations and scripts is not seen.
+// An unreadable census, or one over the read budget, is typed. Only a
+// typed result counts: a lower one leaves the call's tier as it was, and a
+// step that would stop HA NOVA's own App makes it typed, not refused (it is
+// no step of this call). Known limits: a listener outside automations and
+// scripts is not seen; a script is read as stored, so an edit not yet
+// reloaded is read as the new version; a running automation is read with
+// its default variables.
 func (e *tierEngine) joinListeners(stack string) {
-	if len(e.joined) > 0 { // a script that opens the network is one of them
+	first := len(e.joined) == 0
+	for _, t := range joinEvents[stack] {
+		if !slices.Contains(e.joined, t) {
+			e.joined = append(e.joined, t)
+		}
+	}
+	if !first { // a script that opens the network is one of them
 		return
 	}
+	level, reasons, own := e.level, len(e.reasons), e.ownApp
+	defer func() {
+		stops := e.ownApp
+		e.ownApp = own
+		if e.level < tierTyped {
+			for _, r := range e.reasons[reasons:] {
+				delete(e.seen, r.Code+"|"+r.EntityID+"|"+r.Via+"|"+r.Detail)
+			}
+			e.level, e.reasons = level, e.reasons[:reasons]
+		}
+		if stops != own {
+			e.raise(tierTyped, *stops)
+		}
+		if e.level > tierTyped && level <= tierTyped {
+			e.level = tierTyped
+		}
+	}()
 	table := e.listenerTable()
 	if table == nil {
 		return
 	}
-	e.joined = joinEvents[stack]
 	for _, id := range slices.Sorted(maps.Keys(table.changed)) {
 		domain, _ := splitID(id)
 		if domain == "automation" {

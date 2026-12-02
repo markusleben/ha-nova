@@ -85,7 +85,7 @@ release:
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
     - **Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent, and Zigbee2MQTT pairing can need an extra OK.
-    - **Pairing asks for your OK when your home has an automation or script that unlocks, opens, or disarms something.** A new device could set it off, so you confirm opening and closing the network as you would an unlock.
+    - **Pairing asks for your OK when your home has an enabled automation, or a script, that unlocks, opens, or disarms something.** You confirm opening and closing the network as you would an unlock.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 

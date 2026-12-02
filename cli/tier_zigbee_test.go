@@ -101,6 +101,24 @@ func TestZigbeeJoinTiers(t *testing.T) {
 				"actions":  []any{step("light.turn_off", "light.hall")},
 			})
 		}, args: []string{"zha.permit", "--set", "duration=0"}, exit: 0, tier: "ordinary"},
+		{name: "a script that only notifies keeps the close ordinary", setup: func(f *fakeHA) {
+			f.script("note", map[string]any{"action": "persistent_notification.create", "data": map[string]any{"message": "hi"}})
+		}, args: []string{"zha.permit", "--set", "duration=0"}, exit: 0, tier: "ordinary"},
+		{name: "an off automation started by hand before sealing is typed",
+			setup: func(f *fakeHA) {
+				unlocksOnHall(f)
+				f.states["automation.hall_unlock"]["state"] = "off"
+				reads := 0
+				f.extra = func(_ string, p map[string]any) (any, bool) {
+					if p["path"] == "/api/states" {
+						if reads++; reads > 1 {
+							f.states["automation.hall_unlock"]["attributes"].(map[string]any)["current"] = 1.0
+						}
+					}
+					return nil, false
+				}
+			},
+			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonListener}},
 		{name: "an unreadable automation is typed",
 			setup: func(f *fakeHA) {
 				joinUnlocks("device_registry_updated")(f)
