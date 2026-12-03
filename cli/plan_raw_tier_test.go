@@ -30,7 +30,8 @@ func TestPlanRawTierCoversEveryAllowlistedRequest(t *testing.T) {
 		"recorder/clear_statistics", "backup/delete", "hacs/repositories/remove", "hacs/repository/download", "hacs/repository/remove",
 		"marketplace/warning/accept", "marketplace/repository/install", "marketplace/repository/uninstall",
 		"config/auth/create", "config/auth/delete", "assist_pipeline/pipeline/delete", "calendar/event/delete", "blueprint/delete", "config_entries/subentries/delete", "labs/update", "recorder/import_statistics",
-		"person/update"} // a bare update empties an unknown person's trackers (personFollows)
+		"person/update", // a bare update empties an unknown person's trackers (personFollows)
+		matterCommission, zwaveProvision} // this fake serves no /api/events: a join's listener census that can't be read is typed (rawJoin)
 	for _, collection := range rawWSCollections {
 		wantTyped = append(wantTyped, collection+"/delete")
 	}

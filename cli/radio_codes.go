@@ -185,9 +185,10 @@ func pairingAlone(items []rawRequest) error {
 func pairingMAC(items []rawRequest, credential string) string {
 	for _, item := range items {
 		if payload, ok := decodeObject(item.Payload); ok && pairingType(item.Endpoint, payload) != "" {
+			canonical, _ := json.Marshal(payload) // the plan file keeps it indented
 			mac := hmac.New(sha256.New, []byte(credential))
 			mac.Write([]byte("ha-nova/pairing-code/v1\x00"))
-			mac.Write(item.Payload)
+			mac.Write(canonical)
 			return hex.EncodeToString(mac.Sum(nil))
 		}
 	}
