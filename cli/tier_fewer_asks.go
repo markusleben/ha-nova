@@ -134,11 +134,13 @@ func (e *tierEngine) ownedChecks(id, eff, via string, depth int, level tierLevel
 
 // targetless: a call without entities (classifyTargetless). Every
 // shopping_list service fires shopping_list_updated, so its listeners are
-// classified too. Opening or closing a Zigbee network classifies every
-// automation and script in the home (joinListeners): opening is a preview,
-// closing ordinary;
-// a zha.permit outside the strict shape (stored in a script) stays a
-// preview, as before. A permit_join publish is lowered only as a direct
+// classified too. Opening a Zigbee network classifies every automation and
+// script in the home (joinListeners) and is a preview at least. Closing
+// only takes a risk away, so it is ordinary and reads none of them: a typed
+// close re-ran that census at apply, and a live home (the open window's own
+// bridge entities, an automation that runs) drifted it, so "close it" failed
+// while the window was open (2026-12-03). A zha.permit outside the strict
+// shape (stored in a script) stays a preview, as before. A permit_join publish is lowered only as a direct
 // call, the one route its chat level holds (Manage everything); stored in a
 // script it stays typed (mqtt.publish).
 func (e *tierEngine) targetless(service string, data map[string]any, direct bool) (tierLevel, string) {
@@ -146,10 +148,10 @@ func (e *tierEngine) targetless(service string, data map[string]any, direct bool
 		e.checkEvents("shopping_list_updated", "")
 	}
 	if stack, seconds, ok := zigbeePermit(service, data); service == "zha.permit" || ok && direct {
-		e.joinListeners(stack)
 		if ok && seconds == 0 {
 			return tierOrdinary, ""
 		}
+		e.joinListeners(stack)
 		return tierPreview, reasonZigbeeJoin
 	}
 	if level, code, ok := e.configReloadTier(service, data); ok {

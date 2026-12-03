@@ -125,6 +125,14 @@ function context(row) {
         ids.forEach((id, i) => t.check(after[i] === before[i], `${id} changed: ${before[i].slice(0, 120)} -> ${after[i].slice(0, 120)}`));
       };
     },
+    // Hands every MQTT message on topic to on(payload) until the returned stop().
+    mqtt: async (topic, on) => {
+      const { socket, ready } = session((m) => m.type === "event" && on(m.event.payload));
+      await ready;
+      socket.send(JSON.stringify({ id: 1, type: "mqtt/subscribe", topic }));
+      await sleep(300);
+      return async () => { await sleep(1000); socket.close(); };
+    },
     // Records Home Assistant events of one type until the returned stop(), which returns them.
     watch: async (eventType) => {
       const events = [];

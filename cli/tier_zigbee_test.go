@@ -73,8 +73,8 @@ func TestZigbeeJoinTiers(t *testing.T) {
 			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "any automation that unlocks makes the open typed, whatever its trigger", setup: unlocksOnHall,
 			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
-		{name: "any automation that unlocks makes the close typed too", setup: unlocksOnHall,
-			args: []string{"zha.permit", "--set", "duration=0"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "closing stays ordinary in a home whose automation unlocks", setup: unlocksOnHall,
+			args: []string{"zha.permit", "--set", "duration=0"}, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
 		{name: "a script that unlocks makes the open typed", setup: func(f *fakeHA) {
 			f.script("door", step("lock.unlock", "lock.front"))
 		}, args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
@@ -163,17 +163,26 @@ func TestZigbeeJoinTiers(t *testing.T) {
 		{name: "Zigbee2MQTT close with retain false", args: z2m(`{"time":0}`, "--set", "retain=false"), exit: 0, tier: "ordinary"},
 		{name: "an MQTT trigger on the bridge that unlocks makes the open typed", setup: mqttUnlocks("zigbee2mqtt/#"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
-		{name: "an MQTT trigger on discovery that unlocks makes the close typed", setup: mqttUnlocks("homeassistant/+/+/config"),
-			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on discovery that unlocks keeps the close ordinary", setup: mqttUnlocks("homeassistant/+/+/config"),
+			args: z2m(`{"time":0}`), exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
 		{name: "an MQTT trigger on a wildcard counts", setup: mqttUnlocks("+/bridge/event"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed"},
 		{name: "an MQTT trigger on any topic counts: the discovery prefix is configurable", setup: mqttUnlocks("garage/door/state"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
-		{name: "an automation on the bridge's permit-join switch that unlocks makes the close typed", setup: func(f *fakeHA) {
+		{name: "an automation on the bridge's permit-join switch that unlocks keeps the close ordinary", setup: func(f *fakeHA) {
+			f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "on", nil)
+			f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
+			unlocksOn("switch.zigbee2mqtt_bridge_permit_join")(f)
+		}, args: z2m(`{"time":0}`), exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+		{name: "an automation on the bridge's permit-join switch that unlocks makes the open typed", setup: func(f *fakeHA) {
 			f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "off", nil)
 			f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
 			unlocksOn("switch.zigbee2mqtt_bridge_permit_join")(f)
-		}, args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		}, args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a ZHA close stays ordinary when every automation is unreadable", setup: func(f *fakeHA) {
+			joinUnlocks("device_registry_updated")(f)
+			f.fail["/api/config/automation/config/j1"] = true
+		}, args: []string{"zha.permit", "--set", "duration=0"}, exit: 0, tier: "ordinary"},
 		{name: "an automation that unlocks makes a Zigbee2MQTT open typed, whatever its trigger", setup: unlocksOnHall,
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "a script that opens Zigbee2MQTT stays typed", setup: func(f *fakeHA) {
@@ -188,6 +197,42 @@ func TestZigbeeJoinTiers(t *testing.T) {
 			args: []string{"mqtt.publish", "--skill", "ha-nova:mqtt", "--set", "topic=z2m/bridge/request/permit_join", "--set", `payload={"time":120}`},
 			exit: 3, tier: "typed", reasons: []string{reasonOwnedTypedMember}},
 	})
+}
+
+// "Close it" while the window is open (a real home, 2026-12-03): a typed
+// close re-ran the whole-home census at apply, and the open window's own
+// bridge entities and a running automation drifted it (PLAN_DRIFT, nothing
+// sent). In a home whose automation unlocks, the open asks; the close plans
+// ordinary, reads no automation, and its apply sends the close once without
+// an ask while those entities keep moving.
+func TestZigbeeCloseWhileOpenSendsAtOnce(t *testing.T) {
+	f := newFakeHA()
+	unlocksOnHall(f)
+	f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "on", nil)
+	f.ent("sensor.zigbee2mqtt_bridge_permit_join_timeout", "mqtt", "58", nil)
+	g := &fakeGate{}
+	h := gatedHarness(t, f, g)
+	if open := h.plan(z2m(`{"time":120}`)...); open.Tier != "typed" {
+		t.Fatalf("open: tier %s reasons %s", open.Tier, reasonCodes(open))
+	}
+	plan := h.plan(z2m(`{"time":0}`)...)
+	if plan.Tier != "ordinary" || len(plan.Reasons) != 0 {
+		t.Fatalf("close: tier %s reasons %s", plan.Tier, reasonCodes(plan))
+	}
+	before := len(h.log.all())
+	f.states["sensor.zigbee2mqtt_bridge_permit_join_timeout"]["state"] = "31"
+	f.states["automation.hall_unlock"]["attributes"].(map[string]any)["current"] = 1.0
+	f.states["automation.hall_unlock"]["last_changed"] = "2026-12-03T11:00:00+00:00"
+	exit, env := h.run(runApplyCommand, "--plan", plan.Plan.ID)
+	asks, _, sends := g.snapshot()
+	if exit != verbExitOK || env.Error != nil || len(asks) != 0 || len(sends) != 1 || !strings.Contains(sends[0].key, `{\"time\":0}`) {
+		t.Fatalf("exit %d %+v asks %v sends %+v", exit, env.Error, asks, sends)
+	}
+	for _, c := range h.log.all()[before:] {
+		if path := fmt.Sprint(c.payload["path"]); strings.HasPrefix(path, "/api/config/automation/config/") {
+			t.Fatalf("the close read an automation: %s", path)
+		}
+	}
 }
 
 func TestZigbeeJoinShapeIsStrict(t *testing.T) {

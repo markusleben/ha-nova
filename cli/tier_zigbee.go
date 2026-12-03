@@ -13,9 +13,10 @@ import (
 
 // Opening and closing a Zigbee network from chat (docs/work/2026-11-30-radio-pairing-spec.md,
 // D1, D2, D5 option A): ZHA's zha.permit and Zigbee2MQTT's permit_join
-// request, each in one strict shape. Opening is a preview, closing ordinary;
-// any automation or script in the home that reaches a typed action makes
-// either typed (joinListeners). Install codes stay in the Home Assistant UI.
+// request, each in one strict shape. Opening is a preview, and typed when
+// any automation or script in the home reaches a typed action
+// (joinListeners); closing is ordinary and reads none of them (targetless).
+// Install codes stay in the Home Assistant UI.
 
 // zigbeePermitTopic: Zigbee2MQTT's permit_join request on the default base
 // topic. Any other topic or request keeps the mqtt.publish rule (typed).
@@ -129,7 +130,7 @@ func configLastChanged(body json.RawMessage) (map[string]string, error) {
 }
 
 // recheckJoin reads the state list once more, past the memo, before a plan
-// that opens or closes a network is sealed: an automation or script that
+// that opens a network is sealed: an automation or script that
 // was reloaded, added, removed, or started since the census was never
 // classified, so that is a gap.
 func (e *tierEngine) recheckJoin() {
@@ -160,8 +161,8 @@ func (e *tierEngine) recheckJoin() {
 	}
 }
 
-// joinEvents: what opening or closing a network, and a device that joins,
-// fires on the event bus; a listener added to them before sealing is a gap
+// joinEvents: what opening a network, and a device that joins, fires on
+// the event bus; a listener added to them before sealing is a gap
 // (recheckListeners).
 var joinEvents = map[string][]string{
 	"zha":         {"device_registry_updated", "entity_registry_updated", "state_changed", "zha_event"},
@@ -173,8 +174,7 @@ var joinEvents = map[string][]string{
 // off triggers in more ways than a census of them can bound (an id it takes
 // over, an unavailable entity it brings back, a template, a device or area
 // trigger), so one that reaches a typed action (an unlock, an opening, a
-// disarm) makes opening or closing the network typed (decision A,
-// 2026-12-02). Automations come from the census (each enabled or running
+// disarm) makes opening the network typed (decision A, 2026-12-02). Automations come from the census (each enabled or running
 // one); scripts from the state list, each read within the consumer budget.
 // An unreadable census, or one over the read budget, is typed. Only a
 // typed result counts: a lower one leaves the call's tier as it was, and a

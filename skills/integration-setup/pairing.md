@@ -26,7 +26,7 @@ Read it again right before `ha-nova apply`: that read is the baseline. A failed 
 - ZHA: `ha-nova call zha.permit --set duration=120`; through a router the user names: `--set ieee=<its ieee from zha/devices>`.
 - Zigbee2MQTT: `ha-nova call mqtt.publish --skill ha-nova:mqtt --set topic=zigbee2mqtt/bridge/request/permit_join --set 'payload={"time":120}'`; through a router: `"device":"<its friendly_name>"` in the payload, from a bounded listen on `zigbee2mqtt/bridge/devices` keeping the one `Router` the user means (none or several: ask).
 
-120 seconds by default; up to 254 when the user asks for longer. Show the CLI's `say` and follow its `next_step`: usually one yes; the person is asked, for opening and for closing, when the home has an enabled automation or a script that can unlock, open, or disarm something. The preview names the length, not a clock time: "I'll open your Zigbee network for 2 minutes; it closes on its own." A `GATE_DISAGREES` answer: nothing was sent; follow its `next_step` (usually the NOVA App's update: `ha-nova update`).
+120 seconds by default; up to 254 when the user asks for longer. Show the CLI's `say` and follow its `next_step`: usually one yes; the person is asked when the home has an enabled automation or a script that can unlock, open, or disarm something. The preview names the length, not a clock time: "I'll open your Zigbee network for 2 minutes; it closes on its own." A `GATE_DISAGREES` answer: nothing was sent; follow its `next_step` (usually the NOVA App's update: `ha-nova update`).
 
 The window starts when the call succeeds: ZHA's answer, or for Zigbee2MQTT a fresh listen on `bridge/info` showing `permit_join: true`. Without that, say the network didn't confirm it is open and stop. From then on, name its closing time ("It closes by 14:32").
 
@@ -40,7 +40,7 @@ Every 10 to 15 seconds, the same read as the baseline; new ids are new devices. 
 
 ## 7. Close Early
 
-As soon as the number of devices the user wanted has appeared, close: `duration=0` (ZHA) or `{"time":0}` (Zigbee2MQTT), the same call; it runs at once unless the CLI asks. An open or close whose outcome is unknown is never retried or extended: read once and say "it closes on its own by 14:32 at the latest". A publish the broker took is not the bridge's answer.
+As soon as the number of devices the user wanted has appeared, close: `duration=0` (ZHA) or `{"time":0}` (Zigbee2MQTT), the same call without a router: it closes the whole network, asks no one, and runs at once, also while the window is open. An open or close whose outcome is unknown is never retried or extended: read once and say "it closes on its own by 14:32 at the latest". A publish the broker took is not the bridge's answer.
 
 ## 8. Name and Room
 
