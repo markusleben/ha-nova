@@ -15,7 +15,8 @@ import (
 // D1, D2, D5 option A): ZHA's zha.permit and Zigbee2MQTT's permit_join
 // request, each in one strict shape. Opening is a preview, and typed when
 // any automation or script in the home reaches a typed action
-// (joinListeners); closing is ordinary and reads none of them (targetless).
+// (joinListeners); closing is ordinary, and typed only when what it sets
+// off reaches one (closeListeners).
 // Install codes stay in the Home Assistant UI.
 
 // zigbeePermitTopic: Zigbee2MQTT's permit_join request on the default base
@@ -193,6 +194,117 @@ func (e *tierEngine) joinListeners(stack string) {
 	if !first { // a script that opens the network is one of them
 		return
 	}
+	e.typedOnly(func() {
+		table := e.listenerTable()
+		if table == nil {
+			return
+		}
+		for _, id := range slices.Sorted(maps.Keys(table.changed)) {
+			domain, _ := splitID(id)
+			if domain == "automation" {
+				if _, read := e.configs[id]; read {
+					e.consumer(id, "zigbee join", "", 1, nil)
+				}
+				continue
+			}
+			if _, cached := e.configs[id]; !cached {
+				if e.reads++; e.reads > tierMaxConsumers {
+					e.gap(reasonLimitCut, "", "", fmt.Sprintf("more than %d consumer configs", tierMaxConsumers))
+					return
+				}
+			}
+			if cfg, ok := e.runConfig(id, "script", "consumer"); ok {
+				e.walk(cfg["sequence"], id+"/sequence", 1)
+			}
+		}
+	})
+}
+
+// closeListeners classifies what closing a Zigbee2MQTT network sets off
+// (Captain's decision A, 2026-12-03): the bridge's permit-join entities
+// change state, and the bridge answers under zigbee2mqtt/bridge/. Their
+// consumers, and every automation or script with an MQTT trigger that can
+// match a bridge topic, are classified as any call's consumers are; only a
+// typed result counts (typedOnly), so a close asks only when one of them
+// reaches an unlock, an opening, or a disarm. A registry or census that
+// can't be read is typed. The census reads every enabled automation's config
+// once (batched; tierMaxAutomations), and nothing else in the home; ZHA's
+// close changes no entity and publishes nothing, so it reads nothing.
+func (e *tierEngine) closeListeners(stack string) {
+	if stack != "zigbee2mqtt" {
+		return
+	}
+	e.typedOnly(func() {
+		rows, err := e.fullRegistry()
+		if err != nil {
+			e.readFailed("", "", "registry")
+			return
+		}
+		for _, row := range rows {
+			if uid := string(row.UniqueID); row.Platform == "mqtt" && strings.HasPrefix(uid, "bridge_") && strings.HasSuffix(uid, "_zigbee2mqtt") && strings.Contains(uid, "_permit_join") {
+				e.scanConsumers(row.EntityID, 0, stateDelta{})
+			}
+		}
+		table := e.listenerTable()
+		if table == nil {
+			return
+		}
+		for _, id := range slices.Sorted(maps.Keys(table.changed)) {
+			cfg := e.configs[id]
+			if cfg == nil || !mqttTriggerOnBridge(cfg) {
+				continue
+			}
+			if domain, _ := splitID(id); domain == "script" { // a running one may wait on it
+				e.walk(cfg["sequence"], id+"/sequence", 1)
+				continue
+			}
+			e.consumer(id, "mqtt", "", 1, nil)
+		}
+	})
+}
+
+// mqttTriggerOnBridge: node holds an MQTT trigger (also inside a
+// wait_for_trigger) whose topic can match one under zigbee2mqtt/bridge/;
+// a templated or unreadable topic can match anything.
+func mqttTriggerOnBridge(node any) bool {
+	switch n := node.(type) {
+	case []any:
+		return slices.ContainsFunc(n, mqttTriggerOnBridge)
+	case map[string]any:
+		if firstPresent(n, "trigger", "platform") == "mqtt" {
+			topic, ok := n["topic"].(string)
+			return !ok || isTemplated(topic) || topicReachesBridge(topic)
+		}
+		for _, v := range n {
+			if mqttTriggerOnBridge(v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// topicReachesBridge: an MQTT topic filter matches some topic below
+// zigbee2mqtt/bridge/ (+ and # included).
+func topicReachesBridge(filter string) bool {
+	levels := strings.Split(filter, "/")
+	for i, want := range []string{"zigbee2mqtt", "bridge"} {
+		switch {
+		case i >= len(levels):
+			return false
+		case levels[i] == "#":
+			return true
+		case levels[i] != "+" && levels[i] != want:
+			return false
+		}
+	}
+	return len(levels) > 2
+}
+
+// typedOnly runs check and keeps what it found only when that is typed: a
+// lower class leaves the call's tier as it was, and a step that would stop
+// HA NOVA's own App makes it typed, not refused (it is no step of this call).
+func (e *tierEngine) typedOnly(check func()) {
 	level, reasons, own := e.level, len(e.reasons), e.ownApp
 	defer func() {
 		stops := e.ownApp
@@ -210,26 +322,5 @@ func (e *tierEngine) joinListeners(stack string) {
 			e.level = tierTyped
 		}
 	}()
-	table := e.listenerTable()
-	if table == nil {
-		return
-	}
-	for _, id := range slices.Sorted(maps.Keys(table.changed)) {
-		domain, _ := splitID(id)
-		if domain == "automation" {
-			if _, read := e.configs[id]; read {
-				e.consumer(id, "zigbee join", "", 1, nil)
-			}
-			continue
-		}
-		if _, cached := e.configs[id]; !cached {
-			if e.reads++; e.reads > tierMaxConsumers {
-				e.gap(reasonLimitCut, "", "", fmt.Sprintf("more than %d consumer configs", tierMaxConsumers))
-				return
-			}
-		}
-		if cfg, ok := e.runConfig(id, "script", "consumer"); ok {
-			e.walk(cfg["sequence"], id+"/sequence", 1)
-		}
-	}
+	check()
 }
