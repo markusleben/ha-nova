@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -75,7 +76,8 @@ func TestMatterCommissionTiers(t *testing.T) {
 			}
 			noMatterCode(t, "the plan envelope", env)
 			plan, err := readPlanFile(filepath.Join(planDir(paths), env.Plan.ID+".json"))
-			if err != nil || string(plan.RawRequests[0].Payload) != `{"code":"34970112332","network_only":true,"type":"matter/commission"}` {
+			var stored bytes.Buffer
+			if err != nil || json.Compact(&stored, plan.RawRequests[0].Payload) != nil || stored.String() != `{"code":"34970112332","network_only":true,"type":"matter/commission"}` {
 				t.Fatalf("stored request %s (%v)", plan.RawRequests[0].Payload, err)
 			}
 			noMatterCode(t, "the stored plan's hash, prompt, and reasons", []any{plan.Hash, plan.Prompt, plan.Reasons, plan.Basis})
@@ -149,8 +151,8 @@ func TestMatterCommissionApply(t *testing.T) {
 
 func TestMatterCodeKeptOutOfThePublicHash(t *testing.T) {
 	items := []rawRequest{{Endpoint: "ws", Payload: json.RawMessage(`{"code":"34970112332","network_only":true,"type":"matter/commission"}`)}}
-	keyed := pairingKeyed(items, "credential-a")
-	if strings.Contains(string(keyed[0].Payload), matterTestCode) || string(keyed[0].Payload) == string(pairingKeyed(items, "credential-b")[0].Payload) {
+	keyed := pairingKeyed(items, pairingMAC(items, "credential-a"))
+	if strings.Contains(string(keyed[0].Payload), matterTestCode) || string(keyed[0].Payload) == string(pairingKeyed(items, pairingMAC(items, "credential-b"))[0].Payload) {
 		t.Fatalf("keyed %s", keyed[0].Payload)
 	}
 	if string(items[0].Payload) != `{"code":"34970112332","network_only":true,"type":"matter/commission"}` {
