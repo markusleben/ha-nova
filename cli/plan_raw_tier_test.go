@@ -49,6 +49,9 @@ func TestPlanRawTierCoversEveryAllowlistedRequest(t *testing.T) {
 		if strings.HasPrefix(wsType, "marketplace/repository/") {
 			payload["repository"] = "123"
 		}
+		if wsType == matterCommission {
+			payload["code"], payload["network_only"] = "34970112332", true
+		}
 		body, _ := json.Marshal(payload)
 		exit, env := plan("ws", payload)
 		switch {

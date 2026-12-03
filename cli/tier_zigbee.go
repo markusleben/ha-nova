@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -166,6 +167,8 @@ func (e *tierEngine) recheckJoin() {
 var joinEvents = map[string][]string{
 	"zha":         {"device_registry_updated", "entity_registry_updated", "state_changed", "zha_event"},
 	"zigbee2mqtt": {"device_registry_updated", "entity_registry_updated", "state_changed"},
+	"matter":      {"device_registry_updated", "entity_registry_updated", "state_changed"},
+	"zwave_js":    {"device_registry_updated", "entity_registry_updated", "state_changed"},
 }
 
 // joinListeners classifies every automation and script in the home as a
@@ -218,7 +221,7 @@ func (e *tierEngine) joinListeners(stack string) {
 		domain, _ := splitID(id)
 		if domain == "automation" {
 			if _, read := e.configs[id]; read {
-				e.consumer(id, "zigbee join", "", 1, nil)
+				e.consumer(id, cmp.Or(map[string]string{"matter": "matter join", "zwave_js": "z-wave join"}[stack], "zigbee join"), "", 1, nil)
 			}
 			continue
 		}

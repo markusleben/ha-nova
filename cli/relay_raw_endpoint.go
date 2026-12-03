@@ -63,6 +63,10 @@ func relayRawChecks(paths runtimePaths, opts verbOptions, endpoint string, body 
 		return rawRefusal("todo/item/move", "a reorder can start automations that listen to the list (a shopping list fires shopping_list_updated), and only a plan checks them: "+
 			`put [{"endpoint":"ws","payload":<the message itself, without a collect_events envelope>}] in a file, run ha-nova plan raw --file <file>, then ha-nova apply`), nil
 	}
+	if wsType := pairingType(endpoint, payload); wsType != "" {
+		return rawRefusal(wsType, "a device is added by its code only through a plan, which keeps the code out of every output and asks the user: "+
+			`put [{"endpoint":"ws","payload":<this request>}] in a file, run ha-nova plan raw --file <file>, show the user its say, and follow its next_step`), nil
+	}
 	if refusal, err := relayTyped(paths, opts, endpoint, body, payload); refusal != nil || err != nil {
 		return refusal, err
 	}

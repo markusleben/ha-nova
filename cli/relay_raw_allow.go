@@ -130,6 +130,8 @@ var rawWSAllowed = map[string]string{
 	"labs/update":                             "turns an experimental Labs feature on or off (create_backup is refused in relay_raw_backup.go)",
 	"recorder/import_statistics":              "imports rows into a long-term statistic; stored rows for the same hours are overwritten (maintenance)",
 	"analytics/preferences":                   "what Home Assistant shares about this installation with the Home Assistant project (opt-in usage data)",
+	"matter/commission":                       "adds one Matter device already on the network by its pairing code (in a plan of its own only; radio_codes.go)",
+	"zwave_js/provision_smart_start_node":     "lets one Z-Wave device join by SmartStart once it is powered, from its QR code (in a plan of its own only; radio_codes.go)",
 }
 
 // Storage collections the helper and admin skills edit: each holds config

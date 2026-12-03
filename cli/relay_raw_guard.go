@@ -94,6 +94,9 @@ func checkRawRelayRequest(endpoint string, body []byte) error {
 		// The Relay sends `message` from a collect_events envelope (a body
 		// without `type`), else the body itself; both are checked when present.
 		message, hasMessage := payload["message"].(map[string]any)
+		if wsType, _ := message["type"].(string); pairingStacks[wsType] != "" {
+			return rawRefusal(wsType+" inside a collect_events envelope", "a device is added by its code only in a plan of its own")
+		}
 		if hasMessage {
 			if err := checkRawWS(message); err != nil {
 				return err
@@ -243,6 +246,9 @@ func checkRawWS(message map[string]any) error {
 	}
 	if !automaticIDsRead(message) {
 		return rawRefusal("an automatic entity id read in another shape", `send exactly {"type":"config/entity_registry/get_automatic_entity_ids","entity_ids":["<entity_id>", ...]}`)
+	}
+	if refusal := pairingShape(message); refusal != nil {
+		return refusal
 	}
 	switch wsType {
 	case "config/device_registry/remove":

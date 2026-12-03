@@ -131,7 +131,7 @@ func gateVerdict(endpoint string, body []byte, session func() (*relaySession, er
 		if endpoint != "files" && endpoint != "backups" && !read && holdsHiddenValue(raw) { // guardRaw: a hidden value carried back
 			return refused, nil
 		}
-		relisten := !read && (rawListened(endpoint, request) != nil || endpoint == "ws" && request["type"] == "todo/item/move")
+		relisten := !read && (rawListened(endpoint, request) != nil || endpoint == "ws" && request["type"] == "todo/item/move" || pairingType(endpoint, request) != "")
 		access := !read && (rawAccessTarget(endpoint, raw) != (rawTarget{}) || endpoint == "supervisor" && gateSupervisorOptions(request))
 		reread := level == tierTyped && n.missed && check.Verdict == gatePass // a live read can only lower the static tier
 		if reread || access || relisten && level < tierTyped {                // once typed, a listener changes nothing
@@ -239,7 +239,7 @@ func gateLiveTier(s *relaySession, endpoint string, request map[string]any, raw 
 		return tierRefused, "access_target"
 	}
 	e := newTierEngine(s)
-	return max(e.rawShoppingList(endpoint, request), e.rawListeners(endpoint, request)), "listeners"
+	return max(e.rawShoppingList(endpoint, request), e.rawListeners(endpoint, request), e.rawJoin(endpoint, request)), "listeners"
 }
 
 // gateSupervisorOptions: an App options write, whose stored secrets

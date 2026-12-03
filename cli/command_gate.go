@@ -258,6 +258,9 @@ func gateRedact(paths runtimePaths, endpoint string, request, response []byte) (
 	if logFactsRequest(endpoint, request) {
 		return gateLogFacts(paths, response)
 	}
+	if pairingType(endpoint, payload) != "" {
+		return map[string][]byte{"response_b64": pairingAnswer(response)}, nil
+	}
 	redacted := redactRawResponse(endpoint, response)
 	if endpoint == "core" && strings.EqualFold(target, "/api/template") {
 		tokens, err := gateAccessTokens(paths)
