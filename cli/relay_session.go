@@ -115,6 +115,17 @@ type relaySession struct {
 	placeIdx     *placeIndex      // trigger targets of place-only automations (tier_place_index.go); nil until used
 	batchOnce    sync.Once        // wsBatch reads /health once
 	batchOn      bool             // the Relay takes batched reads (relay_batch.go)
+	redial       chan struct{}    // R4's turn: a read that got no answer goes again one at a time (exchange)
+}
+
+// redialTurn: the one turn R4's retries take in order (made on first use).
+func (s *relaySession) redialTurn() chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.redial == nil {
+		s.redial = make(chan struct{}, 1)
+	}
+	return s.redial
 }
 
 type relayMemo struct {
@@ -418,18 +429,36 @@ func (s *relaySession) exchange(parent context.Context, endpoint string, body []
 	defer func() { <-s.slots }()
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
-	req, err := newRelayRequest(ctx, s.transport, endpoint, body)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := s.transport.Client.Do(req)
-	// R4: every caller reads (writes take sendWrite), so a read that got no
-	// answer from the Relay goes once more inside its own deadline.
-	if err != nil && retry && readNoRelayAnswer(s.transport.Via, err) && linkRetryWait(ctx, linkRequestRetryMinLeft) {
-		if req, err = newRelayRequest(ctx, s.transport, endpoint, body); err != nil {
+	// A read that may go twice (retry; the one-shot callers start or abort
+	// a flow) is replayable for Go too: sent again on a new connection when
+	// a kept one turns out closed (an idempotency key that is never sent).
+	read := func() (*http.Response, error) {
+		req, err := newRelayRequest(ctx, s.transport, endpoint, body)
+		if err != nil {
 			return nil, err
 		}
-		resp, err = s.transport.Client.Do(req)
+		if retry {
+			req.Header["X-Idempotency-Key"] = nil
+		}
+		return s.transport.Client.Do(req)
+	}
+	resp, err := read()
+	// R4: a read that got no answer from the Relay goes once more inside its
+	// own deadline, one after another and a pause apart: a session's
+	// parallel reads that a port forward with a small accept backlog (a VM's
+	// NAT) dropped together were dropped together again when they all went
+	// once more at the same moment (#1358).
+	if err != nil && retry && readNoRelayAnswer(s.transport.Via, err) {
+		turn := s.redialTurn()
+		select {
+		case turn <- struct{}{}:
+			defer func() { <-turn }() // after the body is closed: the next one may take this connection
+			if linkRetryWait(ctx, linkRequestRetryMinLeft) {
+				resp, err = read()
+			}
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
 	}
 	if err != nil {
 		err = sendTransportError(s, endpoint, err)

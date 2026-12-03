@@ -220,7 +220,7 @@ func sealPlan(e *tierEngine, env *verbEnvelope, plan storedPlan, action any) (st
 	if plan.Channel == "" { // no code, so where it would be typed does not matter
 		plan.Channel = channelChat
 	}
-	env.Tier, env.Reasons = tier, e.reasons
+	env.Tier, env.Reasons, env.decisive = tier, e.reasons, e.decisive()
 	env.Members, env.Consumers = e.shown()
 	switch {
 	case len(env.Consumers) > 0:
