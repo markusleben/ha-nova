@@ -116,6 +116,9 @@ func readRawRequests(file string) ([]rawRequest, error) {
 		if json.Compact(&compact, items[i].Payload) == nil {
 			items[i].Payload = compact.Bytes()
 		}
+		if err := pairingIngress(&items[i]); err != nil {
+			return nil, fmt.Errorf("item %d: %v; nothing was planned or sent", i+1, err)
+		}
 	}
 	return items, validateRawRequests(items)
 }
@@ -151,6 +154,9 @@ func validateRawRequests(items []rawRequest) error {
 		default:
 			return fmt.Errorf("item %d: endpoint must be core, ws, files, backups, or supervisor, not %q", i+1, item.Endpoint)
 		}
+	}
+	if err := pairingAlone(items); err != nil {
+		return err
 	}
 	return rawMovesAlone(items)
 }
@@ -227,7 +233,7 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 			n.deviceEntities(payload["device_id"])
 		}
 		n.bindRename(item.Endpoint, payload)
-		flows := max(e.rawShoppingList(item.Endpoint, payload), e.rawListeners(item.Endpoint, payload))
+		flows := max(e.rawShoppingList(item.Endpoint, payload), e.rawListeners(item.Endpoint, payload), e.rawJoin(item.Endpoint, payload))
 		e.markTyped = e.markTyped || why == "skill_typed" && flows < tierTyped
 		level = max(level, flows)
 		entry := rawPlanItem{Endpoint: item.Endpoint, Tier: level.String()}
@@ -249,7 +255,7 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 		}
 	}
 	plan := storedPlan{Kind: "raw", RawRequests: items, Basis: n.basis()}
-	plan, err := sealPlan(e, env, plan, items)
+	plan, err := sealPlan(e, env, plan, pairingKeyed(items, s.transport.Credential))
 	lang := textLang(plan)
 	for i, item := range items {
 		payload, _ := decodeObject(item.Payload)

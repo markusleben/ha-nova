@@ -386,6 +386,8 @@
   "raw.object.device": "das Gerät {device}",
   "raw.object.event": "{event} aus dem Kalender {calendar}",
   "raw.object.energy": "das Energie-Dashboard",
+  "raw.object.matter": "ein Matter-Gerät mit dem genannten Code",
+  "raw.object.zwave": "ein Z-Wave-Gerät per SmartStart mit dem genannten QR-Code",
   "raw.object.integration": "die Integration {entry}",
   "raw.object.integration_all": "die Integration {entry} samt allen Geräten und Entitäten",
   "raw.object.discovered": "die entdeckte Integration {title}",
