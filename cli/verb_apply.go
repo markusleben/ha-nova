@@ -155,6 +155,7 @@ func finishApply(paths runtimePaths, req applyRequest, env verbEnvelope, exit in
 		}
 	}
 	defer func() { humanAnswer, humanWhere, askedRoute = "", "", nil }()
+	env.allReasons = req.opts.allReasons
 	if !printVerbEnvelope(req.opts.call, env) {
 		return verbExitError
 	}

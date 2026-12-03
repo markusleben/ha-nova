@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -309,6 +311,9 @@ func reasonCodes(env verbTestEnvelope) string {
 	var codes []string
 	for _, r := range env.Reasons {
 		codes = append(codes, r.Code)
+	}
+	for _, code := range slices.Sorted(maps.Keys(env.ReasonCounts)) { // a short list counts the rest (shortReasons)
+		codes = append(codes, code)
 	}
 	return strings.Join(codes, ",")
 }

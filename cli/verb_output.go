@@ -42,6 +42,7 @@ type verbEnvelope struct {
 	Members      []tierMember   `json:"members,omitempty"`
 	Consumers    []tierConsumer `json:"consumers,omitzero"` // [] = a complete delete scan found no automation/script/scene; absent = no complete scan
 	Reasons      []tierReason   `json:"reasons,omitempty"`
+	ReasonCounts map[string]int `json:"reason_counts,omitempty"` // every reason per code, set when reasons is short (shortReasons)
 	Coverage     *tierCoverage  `json:"coverage,omitempty"`
 	Verification []verifyRow    `json:"verification,omitempty"`
 	ReauthOpened []string       `json:"reauth_flows_opened,omitempty"`
@@ -67,6 +68,8 @@ type verbEnvelope struct {
 	everyday     *everydayLine   // an MQTT or Supervisor call's everyday line (confirm_everyday.go), set with the plan
 	done         string          // what a config or rooms apply did, for its result line (resultSay)
 	undoable     bool            // an ordinary update with its checkpoint saved: the result line says how to undo it
+	decisive     map[string]bool // reason keys that set the tier (tierEngine.decisive)
+	allReasons   bool            // --all-reasons: print every reason
 }
 
 type verbTarget struct {
@@ -112,12 +115,14 @@ type verbOptions struct {
 	server, via       string
 	serverSet, viaSet bool
 	call              *verbCall // the run's own output (nil: the CLI's); never a flag
+	allReasons        bool
 }
 
 func addVerbFlags(fs *flag.FlagSet, opts *verbOptions) {
 	fs.StringVar(&opts.server, "server", "", "server profile name (multi-server installs)")
 	fs.StringVar(&opts.via, "via", "", "relay transport override: local or cloud")
 	fs.Bool("json", true, "JSON output (always on; accepted for symmetry)")
+	fs.BoolVar(&opts.allReasons, "all-reasons", false, "list every tier reason (default: past 8, the reasons that set the tier and a count per code; the stored plan keeps all)")
 }
 
 // parseVerbArgs parses flags placed before, between, or after positionals
@@ -158,7 +163,7 @@ func parseVerbArgs(fs *flag.FlagSet, opts *verbOptions, args []string, usage str
 // version header; a stale cache may start the existing background refresh,
 // as `relay` already does, but the verb itself waits for no network call.
 func runReadVerb(paths runtimePaths, verb string, opts verbOptions, body func(*relaySession, *verbEnvelope) error) int {
-	env := verbEnvelope{SchemaVersion: 1, Verb: verb, Status: "ok"}
+	env := verbEnvelope{SchemaVersion: 1, Verb: verb, Status: "ok", allReasons: opts.allReasons}
 	relayVersion := ""
 	demo := opts.call == nil && activeServerIsDemo() // the CLI's selection; a call's is its session's
 	session, err := newRelaySession(paths, opts)
@@ -236,6 +241,9 @@ func verbNotices(paths runtimePaths, demo bool, relayVersion string) []verbNotic
 
 func printVerbEnvelope(call *verbCall, env verbEnvelope) bool {
 	env.Say = resultSay(&env)
+	if !env.allReasons {
+		env.Reasons, env.ReasonCounts = shortReasons(env.Reasons, env.decisive)
+	}
 	out, err := json.Marshal(env)
 	if err == nil {
 		_, err = call.stdout().Write(append(out, '\n'))
