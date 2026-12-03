@@ -80,6 +80,7 @@ type tierEngine struct {
 	scopes       []*tierLevel
 	reasons      []tierReason
 	seen         map[string]bool
+	levels       map[string]tierLevel // reason key → the highest level it was raised at (decisive)
 	members      []tierMember
 	consumers    []tierConsumer
 	notes        []string
@@ -146,11 +147,33 @@ func (e *tierEngine) raise(level tierLevel, r tierReason) {
 			*scope = level
 		}
 	}
-	key := r.Code + "|" + r.EntityID + "|" + r.Via + "|" + r.Detail
-	if r.Code != "" && !e.seen[key] {
+	if r.Code == "" {
+		return
+	}
+	key := r.key()
+	if e.levels == nil {
+		e.levels = map[string]tierLevel{}
+	}
+	if !e.seen[key] {
 		e.seen[key] = true
 		e.reasons = append(e.reasons, r)
+		e.levels[key] = level
 	}
+	e.levels[key] = max(e.levels[key], level)
+}
+
+func (r tierReason) key() string { return r.Code + "|" + r.EntityID + "|" + r.Via + "|" + r.Detail }
+
+// decisive: the reasons raised at the run's level or above, the ones that
+// set its tier (shortReasons lists them first).
+func (e *tierEngine) decisive() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range e.reasons {
+		if e.levels[r.key()] >= e.level {
+			out[r.key()] = true
+		}
+	}
+	return out
 }
 
 // lift carries an already-classified subtree's class into the run and every
