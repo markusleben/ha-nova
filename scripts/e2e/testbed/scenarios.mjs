@@ -137,7 +137,7 @@ function context(row) {
     async change(args, { tier, answer, reasons = [], held = async () => {} }) {
       const plan = await tool("ha_plan", args);
       const got = plan.tier ?? plan.error?.code ?? plan.status ?? "-";
-      const codes = (plan.reasons ?? []).map((r) => r.code);
+      const codes = [...(plan.reasons ?? []).map((r) => r.code), ...Object.keys(plan.reason_counts ?? {})]; // a long list prints a sample and counts every code
       row.tiers.push(`${tier}${got === tier ? "" : "≠" + got}`);
       if (got !== tier) {
         if (plan.tier) row.wrong_tier = true;
