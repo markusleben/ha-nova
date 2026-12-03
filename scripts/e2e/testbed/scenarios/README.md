@@ -8,7 +8,7 @@ scenario eval in `docs/work/2026-11-30-capability-roadmap-spec.md`.
 and a release needs that run green on the commit it tags.
 
 ```bash
-TESTBED_FILES=1 npm run testbed:up
+TESTBED_FILES=1 TESTBED_RADIO=1 npm run testbed:up   # RADIO: the Matter and Z-Wave stand-ins (../radio)
 node scripts/e2e/testbed/scenarios.mjs            # every area
 node scripts/e2e/testbed/scenarios.mjs devices    # one area
 ```

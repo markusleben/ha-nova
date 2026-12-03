@@ -73,6 +73,12 @@ if [[ "${TESTBED_REPAIR:-}" == 1 ]]; then # a fixable repair whose dialog asks o
   mkdir -p "$STATE/config/custom_components" && cp -R "$HERE/repair-flow/testbed_repair" "$STATE/config/custom_components/"
   printf 'testbed_repair:\n' >> "$STATE/config/configuration.yaml"
 fi
+if [[ "${TESTBED_RADIO:-}" == 1 ]]; then # stand-ins for Matter and Z-Wave JS: a code adds a device (scenarios/matter.mjs, zwave.mjs)
+  mkdir -p "$STATE/config/custom_components" && cp -R "$HERE"/radio/. "$STATE/config/custom_components/"
+  printf 'matter:
+zwave_js:
+' >> "$STATE/config/configuration.yaml"
+fi
 if [[ "${TESTBED_FILES:-}" == 1 ]]; then # MAR-245: a YAML thermostat and its template heater, read from /config (yaml-heater.mjs)
   cp "$HERE"/yaml-heater/*.yaml "$STATE/config/"
   printf 'climate mar245: !include yaml_heater_climate.yaml\ntemplate mar245: !include yaml_heater_switch.yaml\n' >> "$STATE/config/configuration.yaml"
