@@ -7,7 +7,7 @@
 // the end state read back from Home Assistant, things beside the target that
 // must stay as they were, and no seeded secret in any output.
 //
-//   TESTBED_FILES=1 npm run testbed:up && node scripts/e2e/testbed/scenarios.mjs [area ...]
+//   TESTBED_FILES=1 TESTBED_RADIO=1 npm run testbed:up && node scripts/e2e/testbed/scenarios.mjs [area ...]
 //
 // Scenarios live in scenarios/<area>.mjs (format: scenarios/README.md). On
 // the bed's gated Relay a typed change asks the phone lane's fake iPhone
@@ -27,7 +27,7 @@ const STATE = join(HERE, ".state");
 const HA = "http://127.0.0.1:18123";
 const REPORT = process.env.SCENARIO_REPORT || join(STATE, "scenario-eval.json");
 // A release run needs these; dropping a file must not drop its evidence.
-const RELEASE_AREAS = ["control", "devices", "integrations", "organize", "zigbee"];
+const RELEASE_AREAS = ["control", "devices", "integrations", "matter", "organize", "zigbee", "zwave"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LLAT = read("ha-llat");
 

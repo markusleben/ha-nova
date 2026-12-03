@@ -169,8 +169,8 @@ the new one — the assist test is what catches that.
 ### Matter And Thread Status -- RELAY-READY
 
 Read-only network state for Matter/Thread setups: `otbr/info`,
-`thread/list_datasets`, `matter/node_diagnostics`. Commissioning stays
-External: HA NOVA doesn't pair radio devices yet (Capability Map).
+`thread/list_datasets`, `matter/node_diagnostics`. Commissioning by code:
+`ha-nova:integration-setup`; a new device: External (Capability Map).
 
 **Search:** `home assistant thread otbr websocket api matter diagnostics 2026`
 
