@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -42,7 +43,11 @@ var pairingSecrets = map[string]string{matterCommission: "code", zwaveProvision:
 var smartStartFields = []string{"version", "securityClasses", "requestedSecurityClasses", "dsk", "genericDeviceClass", "specificDeviceClass",
 	"installerIconType", "manufacturerId", "productType", "productId", "applicationVersion", "maxInclusionRequestInterval", "uuid", "supportedProtocols"}
 
-var dskPattern = regexp.MustCompile(`^[0-9]{5}(-[0-9]{5}){7}$`)
+var (
+	dskPattern        = regexp.MustCompile(`^[0-9]{5}(-[0-9]{5}){7}$`)
+	appVersionPattern = regexp.MustCompile(`^[0-9]{1,3}\.[0-9]{1,3}$`)
+	uuidPattern       = regexp.MustCompile(`^[0-9a-f]{32}$`)
+)
 
 // matterCode: a Matter QR payload (MT: and base-38 text) or an 11- or
 // 21-digit manual pairing code.
@@ -71,8 +76,7 @@ func pairingShape(message map[string]any) error {
 	case zwaveProvision:
 		entry, _ := message["entry_id"].(string)
 		info, _ := message["qr_provisioning_information"].(map[string]any)
-		dsk, _ := info["dsk"].(string)
-		if entry == "" || !only(message, "type", "entry_id", "qr_provisioning_information") || !only(info, smartStartFields...) || fmt.Sprint(info["version"]) != "1" || !dskPattern.MatchString(dsk) {
+		if entry == "" || !only(message, "type", "entry_id", "qr_provisioning_information") || !only(info, smartStartFields...) || !smartStartInfo(info) {
 			return rawRefusal("SmartStart provisioning in another shape", `plan {"type":"zwave_js/provision_smart_start_node","entry_id":"<the zwave_js entry>","qr_code_string":"<the QR code's text>"}; HA NOVA reads the code itself, and the device is named once it joined`)
 		}
 		return nil
@@ -88,6 +92,41 @@ func pairingShape(message map[string]any) error {
 		return rawRefusal("Matter commissioning with a code that is no Matter pairing code", "ask for the 11- or 21-digit pairing code, or the text of the QR code starting with MT:, as the device's current app shows it")
 	}
 	return nil
+}
+
+// smartStartInfo: the information holds what parseSmartStartQR fills in,
+// each field of its type and range (a number never as text).
+func smartStartInfo(info map[string]any) bool {
+	whole := func(v any, limit uint64) bool {
+		if _, text := v.(string); text {
+			return false
+		}
+		n, err := strconv.ParseUint(fmt.Sprint(v), 10, 64)
+		return err == nil && n <= limit
+	}
+	list := func(v any, ok func(any) bool) bool {
+		items, isList := v.([]any)
+		return isList && !slices.ContainsFunc(items, func(item any) bool { return !ok(item) })
+	}
+	class := func(v any) bool { return whole(v, 7) && slices.Contains([]string{"0", "1", "2", "7"}, fmt.Sprint(v)) }
+	dsk, _ := info["dsk"].(string)
+	app, _ := info["applicationVersion"].(string)
+	valid := whole(info["version"], 1) && fmt.Sprint(info["version"]) == "1" && dskPattern.MatchString(dsk) && appVersionPattern.MatchString(app) &&
+		list(info["securityClasses"], class) && list(info["requestedSecurityClasses"], class)
+	for _, key := range []string{"genericDeviceClass", "specificDeviceClass", "installerIconType", "manufacturerId", "productType", "productId"} {
+		valid = valid && whole(info[key], 0xffff)
+	}
+	if v, set := info["maxInclusionRequestInterval"]; set {
+		valid = valid && whole(v, 128*99)
+	}
+	if v, set := info["uuid"]; set {
+		uuid, _ := v.(string)
+		valid = valid && uuidPattern.MatchString(uuid)
+	}
+	if v, set := info["supportedProtocols"]; set {
+		valid = valid && list(v, func(p any) bool { return whole(p, 7) })
+	}
+	return valid
 }
 
 // pairingIngress puts a request that adds a device by its code into its one
@@ -136,23 +175,35 @@ func pairingAlone(items []rawRequest) error {
 	return nil
 }
 
-// pairingKeyed: the items as a raw plan's hash covers them, each code
-// replaced by a MAC of its whole request keyed with the Relay credential, so
-// the public hash can't be used to guess a short code. Apply's recompute
-// keys it the same way; the plan file keeps the request as it is sent.
-func pairingKeyed(items []rawRequest, credential string) []rawRequest {
+// pairingMAC: a MAC of the plan's request that adds a device by its code
+// (a plan holds at most one, pairingAlone), keyed with the Relay
+// credential; "" for any other plan. The plan keeps it (PairingMAC) and its
+// hash covers it in place of the code (pairingKeyed), so the hash that
+// answers show can't be used to guess a short code, while the plan's own
+// fields still make its hash (intact). A recompute keys it again, so a code
+// changed in the file is drift.
+func pairingMAC(items []rawRequest, credential string) string {
+	for _, item := range items {
+		if payload, ok := decodeObject(item.Payload); ok && pairingType(item.Endpoint, payload) != "" {
+			mac := hmac.New(sha256.New, []byte(credential))
+			mac.Write([]byte("ha-nova/pairing-code/v1\x00"))
+			mac.Write(item.Payload)
+			return hex.EncodeToString(mac.Sum(nil))
+		}
+	}
+	return ""
+}
+
+// pairingKeyed: the requests as a plan's hash covers them, the code of one
+// that adds a device replaced by the plan's MAC.
+func pairingKeyed(items []rawRequest, mac string) []rawRequest {
 	keyed := slices.Clone(items)
 	for i, item := range items {
 		payload, ok := decodeObject(item.Payload)
-		wsType := pairingType(item.Endpoint, payload)
-		if !ok || wsType == "" {
-			continue
+		if wsType := pairingType(item.Endpoint, payload); ok && wsType != "" {
+			payload[pairingSecrets[wsType]] = "hmac:" + mac
+			keyed[i].Payload, _ = json.Marshal(payload)
 		}
-		mac := hmac.New(sha256.New, []byte(credential))
-		mac.Write([]byte("ha-nova/pairing-code/v1\x00"))
-		mac.Write(item.Payload)
-		payload[pairingSecrets[wsType]] = "hmac:" + hex.EncodeToString(mac.Sum(nil))
-		keyed[i].Payload, _ = json.Marshal(payload)
 	}
 	return keyed
 }
@@ -166,6 +217,7 @@ func (e *tierEngine) rawJoin(endpoint string, payload map[string]any) tierLevel 
 	if wsType == "" {
 		return tierOrdinary
 	}
+	e.liveEvents() // the listener counts the recheck compares with
 	e.joinListeners(pairingStacks[wsType])
 	e.recheckListeners()
 	if e.level < tierTyped {
@@ -193,8 +245,9 @@ func pairingOutcome(status string, err error) (string, string) {
 
 // prunePairingCodes runs at every start: an expired plan that adds a
 // device by its code still holds the code, and so may a temp file of a
-// tool call that ended before removing it (mcpTempFiles), and an ask kept
-// beside a plan (gate_ask_join.go) holds a digest of it, so none waits
+// tool call that ended before removing it (mcpTempFiles), and so do a claim
+// an apply left when it ended (verb_apply.go) and an ask kept beside a plan
+// (gate_ask_join.go, a digest of it), so none waits
 // for the next plan's save (prunePlans). Other expired plans stay, so their
 // apply still says they expired.
 func prunePairingCodes(paths runtimePaths) {
@@ -210,8 +263,9 @@ func prunePairingCodes(paths runtimePaths) {
 		}
 	}
 	asks, _ := filepath.Glob(filepath.Join(planDir(paths), "*.ask"))
+	claims, _ := filepath.Glob(filepath.Join(planDir(paths), "*.claimed-*"))
 	temps, _ := filepath.Glob(filepath.Join(os.TempDir(), "ha-nova-mcp-*.json"))
-	for _, path := range append(asks, temps...) {
+	for _, path := range slices.Concat(asks, claims, temps) {
 		if info, err := os.Stat(path); err == nil && time.Since(info.ModTime()) > planTTL {
 			_ = os.Remove(path)
 		}

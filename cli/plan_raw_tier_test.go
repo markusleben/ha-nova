@@ -52,6 +52,9 @@ func TestPlanRawTierCoversEveryAllowlistedRequest(t *testing.T) {
 		if wsType == matterCommission {
 			payload["code"], payload["network_only"] = "34970112332", true
 		}
+		if wsType == zwaveProvision {
+			payload["entry_id"], payload["qr_code_string"] = "Ezw", smartStartTestQR
+		}
 		body, _ := json.Marshal(payload)
 		exit, env := plan("ws", payload)
 		switch {

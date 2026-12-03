@@ -230,7 +230,7 @@ func planActionOf(p storedPlan) any {
 	case "rooms":
 		return p.RoomsRequest
 	case "raw":
-		return p.RawRequests
+		return pairingKeyed(p.RawRequests, p.PairingMAC)
 	case "batch":
 		return batchIdentities(p.BatchMembers)
 	}

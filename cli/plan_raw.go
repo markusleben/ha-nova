@@ -254,8 +254,8 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 			return nil, storedPlan{}, errors.New("cannot read the device and entity registries to tell what deleting the device removes, so nothing was planned or sent; try again")
 		}
 	}
-	plan := storedPlan{Kind: "raw", RawRequests: items, Basis: n.basis()}
-	plan, err := sealPlan(e, env, plan, pairingKeyed(items, s.transport.Credential))
+	plan := storedPlan{Kind: "raw", RawRequests: items, PairingMAC: pairingMAC(items, s.transport.Credential), Basis: n.basis()}
+	plan, err := sealPlan(e, env, plan, planActionOf(plan))
 	lang := textLang(plan)
 	for i, item := range items {
 		payload, _ := decodeObject(item.Payload)

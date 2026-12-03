@@ -79,6 +79,9 @@ func TestMatterCommissionTiers(t *testing.T) {
 				t.Fatalf("stored request %s (%v)", plan.RawRequests[0].Payload, err)
 			}
 			noMatterCode(t, "the stored plan's hash, prompt, and reasons", []any{plan.Hash, plan.Prompt, plan.Reasons, plan.Basis})
+			if !memberIntact(plan) {
+				t.Fatal("the stored plan's fields don't make its hash")
+			}
 			check, err := gateVerdict("ws", plan.RawRequests[0].Payload, func() (*relaySession, error) { return newRelaySession(paths, verbOptions{}) })
 			want := map[string]gateDecision{"preview": gatePass, "typed": gateTyped}[tc.tier]
 			if err != nil || check.Verdict != want {
@@ -228,6 +231,9 @@ func TestSmartStartProvisioning(t *testing.T) {
 				t.Fatalf("stored %s", plan.RawRequests[0].Payload)
 			}
 			noSmartStartCode(t, "the stored plan's hash and prompt", []any{plan.Hash, plan.Prompt, plan.Reasons})
+			if !memberIntact(plan) {
+				t.Fatal("the stored plan's fields don't make its hash")
+			}
 			check, err := gateVerdict("ws", plan.RawRequests[0].Payload, func() (*relaySession, error) { return newRelaySession(paths, verbOptions{}) })
 			if want := map[string]gateDecision{"preview": gatePass, "typed": gateTyped}[tc.tier]; err != nil || check.Verdict != want {
 				t.Fatalf("gate %+v (%v), want %s", check, err, want)
@@ -245,11 +251,13 @@ func TestSmartStartProvisioning(t *testing.T) {
 
 func TestSmartStartShapes(t *testing.T) {
 	for name, payload := range map[string]string{
-		"an S2-only code":            `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","qr_code_string":"900032782003515253545541424344453132333435212223242500100435301537022065520001000000300578"}`,
-		"a placeholder device named": `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","qr_code_string":"` + smartStartTestQR + `","device_name":"Hall switch"}`,
-		"no entry":                   `{"type":"zwave_js/provision_smart_start_node","qr_code_string":"` + smartStartTestQR + `"}`,
-		"a planned entry":            `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","planned_provisioning_entry":{"dsk":"51525-35455-41424-34445-31323-33435-21222-32425","securityClasses":[0]}}`,
-		"classic inclusion":          `{"type":"zwave_js/add_node","entry_id":"Ezw"}`,
+		"an S2-only code":                        `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","qr_code_string":"900032782003515253545541424344453132333435212223242500100435301537022065520001000000300578"}`,
+		"a placeholder device named":             `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","qr_code_string":"` + smartStartTestQR + `","device_name":"Hall switch"}`,
+		"no entry":                               `{"type":"zwave_js/provision_smart_start_node","qr_code_string":"` + smartStartTestQR + `"}`,
+		"a planned entry":                        `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","planned_provisioning_entry":{"dsk":"51525-35455-41424-34445-31323-33435-21222-32425","securityClasses":[0]}}`,
+		"classic inclusion":                      `{"type":"zwave_js/add_node","entry_id":"Ezw"}`,
+		"information without its product fields": `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","qr_provisioning_information":{"version":1,"dsk":"51525-35455-41424-34445-31323-33435-21222-32425"}}`,
+		"information with its version as text":   `{"type":"zwave_js/provision_smart_start_node","entry_id":"Ezw","qr_provisioning_information":{"version":"1","securityClasses":[0],"requestedSecurityClasses":[0],"dsk":"51525-35455-41424-34445-31323-33435-21222-32425","genericDeviceClass":1,"specificDeviceClass":1,"installerIconType":1,"manufacturerId":1,"productType":1,"productId":1,"applicationVersion":"1.0"}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeHA()
