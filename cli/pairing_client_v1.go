@@ -168,6 +168,7 @@ func spkiPinnedClient(expectedPin string) *http.Client {
 		},
 		Transport: &http.Transport{
 			MaxIdleConnsPerHost: relaySessionMaxConcurrent, // a session's parallel reads keep their connections
+			IdleConnTimeout:     4 * time.Second,           // before the Relay's own 5 s (Node's keep-alive), never on one it closed
 			TLSClientConfig: &tls.Config{
 				InsecureSkipVerify: true, //nolint:gosec // pin check below is the trust anchor
 				MinVersion:         tls.VersionTLS13,
