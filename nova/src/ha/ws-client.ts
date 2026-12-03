@@ -76,6 +76,8 @@ export interface HaWsClientOptions {
 }
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+// Commissioning answers once the Matter device is added, often after a minute.
+const SLOW_REQUEST_TIMEOUT_MS: Record<string, number> = { "matter/commission": 120_000 };
 
 export class HaWsClientError extends Error {
   public readonly code: HaWsClientErrorCode;
@@ -100,8 +102,9 @@ export function createHaWsClient(options: HaWsClientOptions): HaWsClient {
   return {
     async sendMessage<T>(message: HaWsRequest): Promise<T> {
       const upstream = await getOrCreateConnection();
+      const timeoutMs = SLOW_REQUEST_TIMEOUT_MS[message.type] ?? requestTimeoutMs;
       try {
-        const result = await withTimeout(upstream.sendMessagePromise(message), requestTimeoutMs);
+        const result = await withTimeout(upstream.sendMessagePromise(message), timeoutMs);
         return result as T;
       } catch (error) {
         const commandError = describeUpstreamCommandError(error);
@@ -120,7 +123,7 @@ export function createHaWsClient(options: HaWsClientOptions): HaWsClient {
         if (error instanceof TimeoutError) {
           throw new HaWsClientError(
             "UPSTREAM_WS_TIMEOUT",
-            `WS request timed out after ${requestTimeoutMs}ms`,
+            `WS request timed out after ${timeoutMs}ms`,
             error
           );
         }

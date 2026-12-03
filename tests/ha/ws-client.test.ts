@@ -182,6 +182,18 @@ describe("ha ws client", () => {
     expect(client.isConnected()).toBe(false);
   });
 
+  it("waits for matter/commission past the default timeout", async () => {
+    const client = createHaWsClient({
+      createConnection: async () => ({
+        sendMessagePromise: async () => await new Promise((resolve) => setTimeout(() => resolve(null), 50))
+      }),
+      requestTimeoutMs: 10
+    });
+
+    await expect(client.sendMessage({ type: "matter/commission", code: "34970112332", network_only: true })).resolves.toBeNull();
+    expect(client.isConnected()).toBe(true);
+  });
+
   it("drops a stale connection after request failure and reconnects on the next request", async () => {
     let connectCalls = 0;
     let firstCloseCalls = 0;
