@@ -82,18 +82,19 @@ func (l *droppingListener) Accept() (net.Conn, error) {
 	}
 }
 
-// #1358: a port forward that holds one connection at a time (a VM's NAT
-// with an accept backlog of 1) resets every other one of a session's
-// parallel reads. Their retries go one at a time and take the connection the
-// first read left open, so every read gets its answer; a reset left for
-// all of them still fails each read.
-func TestLocalSessionParallelReadsThroughAOneConnectionForward(t *testing.T) {
-	shortLinkRetryPause(t)
+// #1358: a port forward with an accept backlog of 1 (a VM's NAT) takes one
+// of a burst of new connections and resets the rest. A session's parallel
+// reads that it reset went once more all at the same moment and were reset
+// together again; one after another and a pause apart, every read gets its
+// answer.
+func TestLocalSessionParallelReadsThroughABurstForward(t *testing.T) {
+	old := linkRetryPause
+	linkRetryPause = 60 * time.Millisecond // apart by more than the forward's burst window
+	t.Cleanup(func() { linkRetryPause = old })
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		time.Sleep(5 * time.Millisecond)
 		_, _ = writer.Write([]byte(`{"ok":true,"data":{"status":200,"body":{"state":"on"}}}`))
 	}))
-	listener := &oneConnListener{Listener: server.Listener}
+	listener := &burstListener{Listener: server.Listener, window: 30 * time.Millisecond}
 	server.Listener = listener
 	server.StartTLS()
 	defer server.Close()
@@ -106,62 +107,49 @@ func TestLocalSessionParallelReadsThroughAOneConnectionForward(t *testing.T) {
 		transport: relayTransportSelection{BaseURL: "https://" + listener.Addr().String(), Client: client, Credential: validCredential(41), Via: relayViaLocal},
 		ctx:       ctx, cancel: cancel, slots: make(chan struct{}, relaySessionMaxConcurrent), memo: map[string]*relayMemo{},
 	}
-	errs := make([]error, 7)
+	errs := make([]error, 6)
+	start := make(chan struct{})
 	var wg sync.WaitGroup
 	for i := range errs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			<-start
 			_, _, errs[i] = s.coreGET(fmt.Sprintf("/api/states/light.l%d", i))
 		}()
 	}
+	close(start)
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil || listener.dropped.Load() == 0 {
 		t.Fatalf("dropped %d, err = %v", listener.dropped.Load(), err)
 	}
 }
 
-// oneConnListener serves one connection at a time and resets every other
-// one that arrives while it is open.
-type oneConnListener struct {
+// burstListener serves a new connection only when none came in the window
+// before it, and resets it otherwise (a backlog of 1 under a burst).
+type burstListener struct {
 	net.Listener
-	mu      sync.Mutex
-	open    net.Conn
+	window  time.Duration
+	last    time.Time
 	dropped atomic.Int32
 }
 
-func (l *oneConnListener) Accept() (net.Conn, error) {
+func (l *burstListener) Accept() (net.Conn, error) {
 	for {
 		conn, err := l.Listener.Accept()
 		if err != nil {
 			return conn, err
 		}
-		l.mu.Lock()
-		if l.open == nil {
-			l.open = &oneConn{Conn: conn, l: l}
-			served := l.open
-			l.mu.Unlock()
-			return served, nil
+		now := time.Now()
+		burst := now.Sub(l.last) < l.window
+		l.last = now
+		if !burst {
+			return conn, nil
 		}
-		l.mu.Unlock()
 		l.dropped.Add(1)
 		if tcp, ok := conn.(*net.TCPConn); ok {
 			_ = tcp.SetLinger(0)
 		}
 		_ = conn.Close()
 	}
-}
-
-type oneConn struct {
-	net.Conn
-	l *oneConnListener
-}
-
-func (c *oneConn) Close() error {
-	c.l.mu.Lock()
-	if c.l.open == net.Conn(c) {
-		c.l.open = nil
-	}
-	c.l.mu.Unlock()
-	return c.Conn.Close()
 }
