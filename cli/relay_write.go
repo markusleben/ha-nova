@@ -225,7 +225,9 @@ func (s *relaySession) sendWriteOnce(endpoint string, body []byte, grant string)
 		rejectedByHA := endpoint == "ws" && envelope.Error.Code == "UPSTREAM_WS_COMMAND_ERROR"
 		// The Relay's safety check refused it before forwarding (503 GATE_UNAVAILABLE too).
 		if resp.StatusCode >= http.StatusInternalServerError && !rejectedByHA && !gateRefusal(envelope.Error.Code) { // upstream error or timeout: it may have run
-			return nil, relayHTTPOutcomeUnknownError(resp.StatusCode)
+			unknown := relayHTTPOutcomeUnknownError(resp.StatusCode).(*relayOutcomeUnknownError)
+			unknown.code = envelope.Error.Code
+			return nil, unknown
 		}
 		return nil, &relayCallError{endpoint: endpoint, status: resp.StatusCode, code: envelope.Error.Code, message: envelope.Error.Message}
 	}

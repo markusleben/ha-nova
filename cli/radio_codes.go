@@ -112,7 +112,11 @@ func smartStartInfo(info map[string]any) bool {
 	dsk, _ := info["dsk"].(string)
 	app, _ := info["applicationVersion"].(string)
 	valid := whole(info["version"], 1) && fmt.Sprint(info["version"]) == "1" && dskPattern.MatchString(dsk) && appVersionPattern.MatchString(app) &&
-		list(info["securityClasses"], class) && list(info["requestedSecurityClasses"], class)
+		list(info["securityClasses"], class) && jsonEqual(info["securityClasses"], info["requestedSecurityClasses"])
+	for _, block := range strings.Split(dsk, "-") {
+		n, err := strconv.ParseUint(block, 10, 16)
+		valid = valid && err == nil && n <= 0xffff
+	}
 	for _, key := range []string{"genericDeviceClass", "specificDeviceClass", "installerIconType", "manufacturerId", "productType", "productId"} {
 		valid = valid && whole(info[key], 0xffff)
 	}
@@ -139,6 +143,12 @@ func pairingIngress(item *rawRequest) error {
 	payload, ok := decodeObject(item.Payload)
 	if !ok || pairingType(item.Endpoint, payload) == "" {
 		return nil
+	}
+	if gateDuplicateKeys(item.Payload) {
+		return errors.New("a field appears twice")
+	}
+	if _, text := payload["qr_code_string"].(string); payload["type"] == zwaveProvision && !text {
+		return errors.New("send the QR code's text as qr_code_string; HA NOVA reads it itself")
 	}
 	if code, isText := payload["code"].(string); isText && !strings.HasPrefix(code, "MT:") {
 		payload["code"] = strings.NewReplacer("-", "", " ", "").Replace(code)
@@ -229,19 +239,25 @@ func (e *tierEngine) rawJoin(endpoint string, payload map[string]any) tierLevel 
 
 // pairingOutcome: what an apply says about a request that added a device by
 // its code, never Home Assistant's own words (an error can repeat the code).
-// A wait the Relay ended is not a refusal: Home Assistant keeps adding the
-// device on its own, so the watch for it decides.
-func pairingOutcome(status string, err error) (string, string) {
+// A Matter commission whose wait the Relay ended is not a refusal: Home
+// Assistant keeps adding the device on its own, so the watch for it
+// decides. say is what an unknown outcome tells the user.
+func pairingOutcome(wsType, status string, err error) (newStatus, why, say string) {
 	var call *relayCallError
+	var unknown *relayOutcomeUnknownError
+	timedOut := errors.As(err, &call) && call.code == "UPSTREAM_WS_TIMEOUT" || errors.As(err, &unknown) && unknown.code == "UPSTREAM_WS_TIMEOUT"
 	switch {
 	case status == "done":
-		return status, ""
-	case errors.As(err, &call) && call.code == "UPSTREAM_WS_TIMEOUT":
-		return "unknown", "Home Assistant is still adding the device; the Relay stopped waiting for its answer"
-	case errors.As(err, &call) && status == "rejected":
-		return status, fmt.Sprintf("Home Assistant did not add the device (%s); its own message is not shown, as it can repeat the code", call.code)
+		return status, "", ""
+	case timedOut && wsType == matterCommission:
+		return "unknown", "Home Assistant is still adding the device; the Relay stopped waiting for its answer",
+			"Home Assistant is still adding the device, so I can't say yet whether it worked. I didn't try again."
+	case errors.As(err, &call) && status == "rejected" && !timedOut:
+		return status, fmt.Sprintf("Home Assistant did not add the device (%s); its own message is not shown, as it can repeat the code", call.code), ""
+	case status == "not_sent":
+		return status, "the request didn't reach Home Assistant", ""
 	}
-	return status, "the request may not have reached Home Assistant"
+	return "unknown", "it is unclear whether Home Assistant got the request", "I can't tell whether Home Assistant got the request, so I didn't try again."
 }
 
 // prunePairingCodes runs at every start: an expired plan that adds a
@@ -265,8 +281,9 @@ func prunePairingCodes(paths runtimePaths) {
 	}
 	asks, _ := filepath.Glob(filepath.Join(planDir(paths), "*.ask"))
 	claims, _ := filepath.Glob(filepath.Join(planDir(paths), "*.claimed-*"))
+	staged, _ := filepath.Glob(filepath.Join(planDir(paths), "*.tmp-*"))
 	temps, _ := filepath.Glob(filepath.Join(os.TempDir(), "ha-nova-mcp-*.json"))
-	for _, path := range slices.Concat(asks, claims, temps) {
+	for _, path := range slices.Concat(asks, claims, staged, temps) {
 		if info, err := os.Stat(path); err == nil && time.Since(info.ModTime()) > planTTL {
 			_ = os.Remove(path)
 		}
@@ -287,5 +304,10 @@ func pairingAnswer(response []byte) []byte {
 		return []byte(`{"ok":true,"data":null}`)
 	}
 	code, _ := json.Marshal(envelope.Error.Code)
-	return []byte(`{"ok":false,"error":{"code":` + string(code) + `,"message":"Home Assistant did not add the device; its own message is not shown, as it can repeat the code"}}`)
+	message := "Home Assistant did not add the device; its own message is not shown, as it can repeat the code"
+	if envelope.Error.Code == "UPSTREAM_WS_TIMEOUT" {
+		message = "the Relay stopped waiting; Home Assistant may still be adding the device"
+	}
+	text, _ := json.Marshal(message)
+	return []byte(`{"ok":false,"error":{"code":` + string(code) + `,"message":` + string(text) + `}}`)
 }
