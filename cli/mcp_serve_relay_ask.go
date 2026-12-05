@@ -29,6 +29,7 @@ func (srv *mcpServer) askOutside(job *chatJob, call *verbCall) func(func() bool,
 		job.tapped.Store(false) // a later ask of this apply (an expired grant) waits for the phone again
 		job.sent.Store(false)
 		job.outside.Store(true)
+		job.askedOutside.Store(true)
 		defer job.outside.Store(false)
 		relock := func() {}
 		if unlock {

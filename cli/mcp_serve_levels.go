@@ -57,7 +57,7 @@ func roleCap(u haUser) chatLevel {
 // listed is refused at every level (TestChatLevelsDecideEveryTool).
 var chatToolLevel = map[string]chatLevel{
 	"ha_skill": levelAsk, "ha_find": levelAsk, "ha_get": levelAsk, "ha_history": levelAsk,
-	"ha_call": levelUse, "ha_apply": levelUse,
+	"ha_call": levelUse, "ha_apply": levelUse, "ha_status": levelUse,
 	"ha_map": levelManage, "ha_trace": levelManage, "ha_read": levelManage, "ha_plan": levelManage,
 }
 
@@ -73,7 +73,8 @@ var chatArgLevel = map[string]map[string]chatLevel{
 	"ha_history": {"entity_id": levelAsk, "since": levelAsk, "until": levelAsk, "logbook": levelAsk},
 	"ha_call": {"service": levelUse, "entity_ids": levelUse, "match": levelUse, "area": levelUse, "device": levelUse,
 		"data": levelUse, "response": levelUse, "skill": levelUse},
-	"ha_apply": {"plan_id": levelUse, "confirm_code": levelUse, "no_snapshot": levelManage},
+	"ha_apply":  {"plan_id": levelUse, "confirm_code": levelUse, "no_snapshot": levelManage},
+	"ha_status": {"plan_id": levelUse},
 }
 
 // chatPlanKinds: per plan kind, the lowest level that plans it (ha_plan) and

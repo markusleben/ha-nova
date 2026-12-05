@@ -78,12 +78,13 @@ func (srv *mcpServer) stdioApply(args map[string]json.RawMessage, argv []string,
 	if err != nil {
 		return nil
 	}
-	job := &chatJob{done: make(chan struct{}), lang: confirmLanguage(plan.Lang)}
+	job := &chatJob{done: make(chan struct{}), lang: confirmLanguage(plan.Lang), goal: recallGoal(chatJobKey("", id)).goal, scope: scopeOf(plan)}
 	if srv.jobs == nil {
 		srv.jobs = map[string]*chatJob{}
 	}
 	srv.jobs[id] = job
-	mcpVerbLock.Lock() // free: no job runs, and the loop holds it only inside a call
+	delete(srv.kept, id) // a new attempt: ha_status follows it, not the last one
+	mcpVerbLock.Lock()   // free: no job runs, and the loop holds it only inside a call
 	go func() {
 		gateApproval = &job.asking // one job at a time: every other change answers BUSY
 		defer func() {
@@ -91,6 +92,7 @@ func (srv *mcpServer) stdioApply(args map[string]json.RawMessage, argv []string,
 			if p := recover(); p != nil { // after runLocked, which has unlocked
 				job.result = chatStopped("ha_apply", applyCrashed(fmt.Sprint("internal error: ", p)))
 			}
+			job.result = withOutcome(job.result, job.lang, attempt{})
 			job.ended = time.Now()
 			close(job.done)
 		}()
@@ -119,6 +121,7 @@ func (srv *mcpServer) stdioAwait(id string, job *chatJob) map[string]any {
 		}
 	}
 	delete(srv.jobs, id)
+	srv.kept = keepAttemptIn(srv.kept, id, job)
 	return maps.Clone(job.result)
 }
 
@@ -141,7 +144,7 @@ func waitingForApproval(id, lang string, phase int32) map[string]any {
 		wait = "the user's phone first asks whether it gets HA NOVA's confirmations; the change itself is confirmed after that, and a no there stops it"
 	}
 	next := fmt.Sprintf("Nothing of this step was sent yet: %s. Tell the user `say`, then call ha_apply again with plan_id %s and no confirm_code right away, in this same answer: it joins the same run, and nothing is sent twice. You can't act once your answer ends, so never tell the user you will report back on your own; if you end your answer before the outcome, tell them to ask you again once they confirmed. Never ask for a code.", wait, id)
-	envelope := map[string]any{"schema_version": 1, "verb": "apply", "status": "waiting_for_approval", "plan": map[string]any{"id": id}, "say": say, "next_step": next}
+	envelope := map[string]any{"schema_version": 1, "verb": "apply", "status": "waiting_for_approval", "plan": map[string]any{"id": id}, "lang": lang, "say": say, "next_step": next}
 	text, _ := json.Marshal(envelope)
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": string(text)}}, "structuredContent": envelope, "isError": false}
 }

@@ -56,6 +56,7 @@ type chatBridge struct {
 
 	mu         sync.Mutex
 	jobs       map[string]*chatJob        // user/plan → its phone ask (mcp_serve_phone.go)
+	kept       map[string]keptAttempt     // user/plan → its last finished attempt, after ha_apply handed it out (ha_status)
 	told       map[string]map[string]bool // per user: notice hints already given
 	tools      toolsVersionState          // at start (mcp_serve_tools.go)
 	toolsHints map[string]string          // user folder → "due" while a request carries the refresh hint, "given" after
@@ -279,7 +280,7 @@ func (b *chatBridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var out bytes.Buffer
 	srv := &mcpServer{paths: userPaths, out: &out, pin: b.pin, noForms: true, told: b.toldFor(call.user), chat: call, since: start,
-		toolsHint: b.toolsHintFor(userPaths.CacheDir)}
+		toolsHint: b.toolsHintFor(userPaths.CacheDir, method)}
 	if srv.toolsHint != "" {
 		defer func() { b.toolsHintDone(userPaths.CacheDir, srv.toolsHinted) }()
 	}

@@ -207,20 +207,24 @@ func chatStopped(name string, failure *verbFailure) map[string]any {
 
 // chatJob is one phone ask of one user's plan, run once in the background.
 type chatJob struct {
-	done    chan struct{}
-	lang    string                 // the plan's, read before its seal is checked: one this binary speaks
-	result  map[string]any         // never handed out itself: each response gets its own copy (reply adds fields)
-	what    string                 // the plan's service or kind, for its activity line (noted once, by the job)
-	ended   time.Time              // under bridge.mu
-	phone   bool                   // a phone ask (phoneJob), else an apply (applyJob)
-	relay   bool                   // an apply that may ask the phone linked to the Relay (askOutside): a relay plan's, or outside the App a chat-code plan's
-	kind    string                 // the plan's kind: its outcome only for a user who may still apply it
-	locked  chan struct{}          // closed once the job holds mcpVerbLock (never when it gave up on it)
-	tapped  atomic.Bool            // the phone answered (Confirm, Cancel, someone else's tap), or approved the Relay's ask; apply may be running
-	sent    atomic.Bool            // the question went out (askPhone), or a Relay ask ended (askOutside): until then HA NOVA is still checking
-	tap     atomic.Pointer[string] // how to answer on the phone asked (phoneTapLine), once known
-	asking  atomic.Int32           // what of its Relay ask waits for the person; nothing was sent yet (gateApproval, verbCall.asking)
-	outside atomic.Bool            // ha-nova serve: its Relay ask runs without mcpVerbLock (askOutside)
+	done         chan struct{}
+	lang         string                 // the plan's, read before its seal is checked: one this binary speaks
+	result       map[string]any         // never handed out itself: each response gets its own copy (reply adds fields)
+	what         string                 // the plan's service or kind, for its activity line (noted once, by the job)
+	ended        time.Time              // under bridge.mu
+	phone        bool                   // a phone ask (phoneJob), else an apply (applyJob)
+	relay        bool                   // an apply that may ask the phone linked to the Relay (askOutside): a relay plan's, or outside the App a chat-code plan's
+	kind         string                 // the plan's kind: its outcome only for a user who may still apply it
+	locked       chan struct{}          // closed once the job holds mcpVerbLock (never when it gave up on it)
+	tapped       atomic.Bool            // the phone answered (Confirm, Cancel, someone else's tap), or approved the Relay's ask; apply may be running
+	sent         atomic.Bool            // the question went out (askPhone), or a Relay ask ended (askOutside): until then HA NOVA is still checking
+	tap          atomic.Pointer[string] // how to answer on the phone asked (phoneTapLine), once known
+	asking       atomic.Int32           // what of its Relay ask waits for the person; nothing was sent yet (gateApproval, verbCall.asking)
+	outside      atomic.Bool            // ha-nova serve: its Relay ask runs without mcpVerbLock (askOutside)
+	askedOutside atomic.Bool            // a Relay ask ran (askOutside): a no came from the container's phone
+	askEnds      atomic.Int64           // when its phone ask ends (Unix ns), once asked
+	goal         string                 // the plan's goal as its result said it (planGoals), for ha_status
+	scope        jobScope               // what it changes, for ha_status's access check
 }
 
 // chatApply: in a chat app, ha_apply of this user's plan starts (or joins)
@@ -269,8 +273,10 @@ func (srv *mcpServer) chatApply(name string, args map[string]json.RawMessage, ar
 					fmt.Sprintf("Tell the user nothing changed yet: "+map[bool]string{false: "their phone", true: "the phone linked to their NOVA Relay container"}[old.relay]+" still has an open HA NOVA confirmation. Call ha_apply with plan_id %s right away, in this same answer, to wait for that one first (it sends no new notification), then apply this plan. You can't act once your answer ends, so never promise to do either on your own; if you end your answer first, tell the user to ask you again for this change.", open)))
 			}
 		}
-		job = &chatJob{done: make(chan struct{}), locked: make(chan struct{}), lang: confirmLanguage(plan.Lang), what: what, phone: phone, relay: relay, kind: plan.Kind}
+		job = &chatJob{done: make(chan struct{}), locked: make(chan struct{}), lang: confirmLanguage(plan.Lang), what: what, phone: phone, relay: relay, kind: plan.Kind,
+			goal: recallGoal(key).goal, scope: scopeOf(plan)}
 		b.jobs[key] = job
+		delete(b.kept, key) // a new attempt: ha_status follows it, not the last one
 		if phone {
 			go srv.phoneJob(job, args, argv)
 		} else {
@@ -294,6 +300,7 @@ func (srv *mcpServer) phoneJob(job *chatJob, args map[string]json.RawMessage, ar
 				a.s.close()
 			}
 		}
+		job.result = withOutcome(job.result, job.lang, attempt{chat: true, phone: true, tapped: job.tapped.Load()})
 		srv.chat.bridge.mu.Lock()
 		job.ended = time.Now()
 		srv.chat.bridge.mu.Unlock()
@@ -326,6 +333,7 @@ func (srv *mcpServer) phoneJob(job *chatJob, args map[string]json.RawMessage, ar
 	}
 	tap := a.tapLine(textLang(a.plan))
 	job.tap.Store(&tap)
+	job.askEnds.Store(a.deadline.UnixNano())
 	a.ask.sent = &job.sent
 	a.wait(nil)
 	job.tapped.Store(a.answer == phoneConfirmed || a.answer == phoneDeclined || a.answer == phoneRejected)
