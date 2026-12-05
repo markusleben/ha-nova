@@ -43,14 +43,14 @@ func TestMCPAppCardFile(t *testing.T) {
 	}
 }
 
-// Only ha_apply links the card; resources/read serves it before the skills,
+// Only ha_plan and ha_apply link the card; resources/read serves it before the skills,
 // with no csp, and nothing for another ui address.
 func TestMCPAppLinkAndResource(t *testing.T) {
 	_, uri := mcpApp()
 	for _, tool := range mcpToolList(runtimePaths{}) {
 		meta, _ := tool["_meta"].(map[string]any)
 		ui, _ := meta["ui"].(map[string]any)
-		if linked := ui["resourceUri"] == uri && meta["ui/resourceUri"] == uri; linked != (tool["name"] == "ha_apply") {
+		if linked := ui["resourceUri"] == uri && meta["ui/resourceUri"] == uri; linked != (tool["name"] == "ha_apply" || tool["name"] == "ha_plan") {
 			t.Errorf("%s: _meta %v", tool["name"], meta)
 		}
 	}
