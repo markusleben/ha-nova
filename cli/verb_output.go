@@ -37,6 +37,12 @@ type verbEnvelope struct {
 	// phone question's goal), for a card next to the chat (mcp_card_fields.go).
 	Lang string `json:"lang,omitempty"`
 	Goal string `json:"goal,omitempty"`
+	// Reason, Button, Rows, and Ready: what a plan card shows and whether it
+	// may offer its button (mcp_card_plan.go).
+	Reason string    `json:"reason,omitempty"`
+	Button string    `json:"button,omitempty"`
+	Rows   []cardRow `json:"rows,omitempty"`
+	Ready  bool      `json:"ready,omitempty"`
 	// NextStep: the agent's next step (a preview plan: wait for the user's
 	// reply; a window plan: apply without a code; its fallback: a new code plan).
 	NextStep     string         `json:"next_step,omitempty"`

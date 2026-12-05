@@ -14,6 +14,9 @@
   --good: var(--color-text-success, light-dark(#1d7a3e, #7fd39b));
   --bad: var(--color-text-danger, light-dark(#b3261e, #f2a29c));
   --ring: var(--color-ring-primary, var(--accent));
+  --button: light-dark(#0b6f99, #18bcf2);
+  --on-button: light-dark(#ffffff, #04202c);
+  --line: color-mix(in srgb, var(--muted) 28%, transparent);
   --font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
 }
 * { box-sizing: border-box; }
@@ -35,6 +38,23 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 2px; }
 .head .badge { margin: 0; }
 .time { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--font-text-sm-size, 14px); }
+.rows { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rows span { overflow-wrap: anywhere; }
+.rows .change { color: var(--muted); text-align: right; font-size: var(--font-text-sm-size, 15px); }
+.code { margin: 6px 0 2px; font-size: 32px; line-height: 1.2; font-weight: 700; letter-spacing: 0.18em; font-variant-numeric: tabular-nums; }
+.foot { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 16px; }
+button { font: inherit; cursor: pointer; border-radius: 10px; }
+button.go { min-height: 44px; padding: 10px 22px; border: 0; background: var(--button); color: var(--on-button); font-weight: 600; }
+button.link { margin-top: 4px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-size: var(--font-text-sm-size, 15px); }
+button:disabled { opacity: 0.5; cursor: default; }
+button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (max-width: 479px) {
+  .rows li { flex-direction: column; gap: 0; }
+  .rows .change { text-align: left; }
+  .foot { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+  button.go { width: 100%; }
+}
 .fade { animation: fade 180ms cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes fade { from { opacity: 0.35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fade { animation: none; } }
@@ -51,7 +71,7 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
   const card = document.getElementById("card");
   const FOLLOW_GAP = 2000, RETRY_GAP = 15000, LATE = 10000, GIVE_UP = 15 * 60000;
   let lang = "en", nextID = 1, planID = "", goal = "", shown = "", tick = 0, lastH = 0;
-  let ready = false, bound = false, torn = false, early = null;
+  let ready = false, bound = false, torn = false, early = null, clicked = false, asked = false;
   const pending = new Map(), timers = new Set();
 
   const L = (key, vars) => {
@@ -135,7 +155,10 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
   const lost = () => draw("lost", goalLine(), el("p", L("lost"), "muted"));
   const earlier = () => draw("earlier", goalLine(), el("p", L("earlier"), "muted"));
   const unknown = () => draw("unknown", goalLine(), el("p", L("status_unknown"), "muted"));
-  const changed = () => draw("changed", goalLine(), el("p", L("changed"), "muted"));
+  const changed = (own) => draw("changed", goalLine(), el("p", L("changed"), "muted"), own ? askAgain() : null);
+  const expired = (own) => draw("expired", goalLine(), el("p", L("expired"), "muted"), own ? askAgain() : null);
+  const notReady = () => draw("not_ready", goalLine(), el("p", L("see_reply"), "muted"));
+  const minutes = (end) => Math.max(1, Math.ceil((end - Date.now()) / 60000));
   const applying = () => draw("applying", el("h1", L("applying")), goalLine("muted"));
 
   function left(end) {
@@ -155,6 +178,117 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
       tick = setInterval(() => { clock.textContent = left(end); }, 1000);
     }
   }
+  // askAgain: the one message a card sends, only on a click and only for a
+  // fresh preview; then every control on the card turns off.
+  function askAgain() {
+    const b = el("button", L("ask_again"), "go");
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (asked || torn) return;
+      asked = true;
+      for (const x of card.querySelectorAll("button")) x.disabled = true;
+      const manual = () => { if (!torn) card.append(el("p", L("ask_manual"), "muted")); };
+      request("ui/message", { role: "user", content: [{ type: "text", text: L("msg_ask_again") }] }, 30000).then((res) => { if (res && res.isError) manual(); }, manual);
+    });
+    const foot = el("div", "", "foot");
+    foot.append(b);
+    return foot;
+  }
+
+  // rowList: 4 rows, all of them up to 12 behind "Show all", above 12 the
+  // first 4 and a pointer to the reply.
+  function rowList(rows) {
+    if (!Array.isArray(rows) || !rows.length) return [];
+    const ul = el("ul", "", "rows");
+    const item = (r) => {
+      const li = el("li");
+      li.append(el("span", str(r && r.name), "name"), el("span", str(r && r.before) + " → " + str(r && r.after), "change"));
+      return li;
+    };
+    const fill = (n) => ul.replaceChildren(...rows.slice(0, n).map(item));
+    fill(4);
+    if (rows.length <= 4) return [ul];
+    if (rows.length > 12) return [ul, el("p", L("see_reply"), "muted")];
+    let open = false;
+    const more = el("button", L("show_all", { count: rows.length }), "link");
+    more.type = "button";
+    more.addEventListener("click", () => {
+      open = !open;
+      fill(open ? 12 : 4);
+      more.textContent = open ? L("show_less") : L("show_all", { count: rows.length });
+    });
+    return [ul, more];
+  }
+  const reasonLine = (r) => (str(r.reason) ? el("p", r.reason, "muted") : null);
+  const title = () => (goal ? el("h1", cap(goal)) : null);
+
+  // plan draws a plan that asks: S1 with its button, S2 for the phone, S3
+  // with the code, else S1n. S1 and S3 first ask ha_status, since the card
+  // may be drawn again after the plan ran or ended.
+  function plan(r) {
+    const p = r.plan, ch = str(p.channel), code = str(p.code), end = time(p.expires_at);
+    const phone = ch === "phone" && !code && Number.isFinite(end);
+    const ok = !code && !ch && r.ready === true && r.tier === "preview" && str(r.button) !== "" && Number.isFinite(end);
+    const typed = /^[0-9]{4,8}$/.test(code) && ch === "chat" && r.ready === true && Number.isFinite(end);
+    if (!phone && !ok && !typed) return notReady(); // a relay may ask in a window or on the NOVA page: the reply says where
+    loading();
+    const showCode = () => {
+      if (Date.now() >= end) { expired(false); return false; }
+      codeCard(code, end);
+      return true;
+    };
+    follow(NaN, () => {
+      if (Date.now() >= end) { earlier(); return false; }
+      if (phone) { draw("phone_plan", el("p", L("badge_phone"), "badge"), title(), reasonLine(r), ...rowList(r.rows), el("p", L("phone_next"), "muted")); return false; }
+      if (ok) { okCard(r, end); return false; }
+      return showCode();
+    }, typed ? showCode : null, typed ? 5000 : FOLLOW_GAP, notReady);
+  }
+
+  function okCard(r, end) {
+    const valid = el("span", "", "muted");
+    const count = () => { const m = minutes(end); valid.textContent = L(m === 1 ? "valid_one" : "valid_other", { count: m }); };
+    count();
+    const go = el("button", str(r.button), "go");
+    go.type = "button";
+    go.addEventListener("click", () => apply(go, end));
+    const foot = el("div", "", "foot");
+    foot.append(valid, go);
+    if (draw("ok", el("p", L("badge_ok"), "badge"), title(), reasonLine(r), ...rowList(r.rows), foot)) {
+      tick = setInterval(() => (Date.now() >= end ? expired(true) : count()), 1000);
+    }
+  }
+
+  function codeCard(code, end) {
+    const m = minutes(end);
+    const clock = el("span", left(end), "muted time");
+    const head = el("div", "", "head");
+    head.append(el("p", L("badge_code"), "badge"), clock);
+    if (draw("code", head, title(), el("p", L(m === 1 ? "code_lead_within_one" : "code_lead_within_other", { count: m })), el("p", code, "code"), el("p", L("chat_note"), "muted"))) {
+      tick = setInterval(() => (Date.now() >= end ? expired(false) : (clock.textContent = left(end))), 1000);
+    }
+  }
+
+  // apply sends the plan's one ha_apply: only on a click, at most once while
+  // the card lives, with the plan id of the result that opened it.
+  function apply(go, end) {
+    if (clicked || torn) return;
+    clicked = true;
+    go.disabled = true;
+    if (Date.now() >= end) return expired(true);
+    applying();
+    const after = (r) => () => { if (r) state(r); else unknown(); return false; };
+    request("tools/call", { name: "ha_apply", arguments: { plan_id: planID } }, 120000).then((res) => {
+      const r = res && res.structuredContent;
+      if (!r || typeof r !== "object" || r.schema_version !== 1) return seeReply();
+      const code = r.error && typeof r.error === "object" ? str(r.error.code) : "";
+      if (code === "PLAN_EXPIRED") return expired(true);
+      if (r.status === "drift") return changed(true);
+      if (code === "PLAN_CLAIMED" || code === "PLAN_NOT_FOUND") return follow(NaN, after(r)); // a typed "yes" may hold it
+      if (state(r)) follow(time(r.ask_ends_at), after(null));
+    }, () => follow(NaN, after(null)));
+  }
+
   function outcome(o) {
     const kind = str(o.kind);
     const h = el("h1", str(o.title), kind === "not_done" ? "bad" : kind === "done" || kind === "already_done" ? "good" : "");
@@ -186,6 +320,7 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
     setLang(str(r.lang));
     goal = str(r.goal);
     planID = r.plan && typeof r.plan.id === "string" ? r.plan.id : "";
+    if (r.status === "needs_confirmation" && planID) return plan(r);
     if ((r.status !== "waiting_for_phone" && r.status !== "applying") || !planID) return state(r);
     loading(); // it may be drawn again later: ask how it stands before showing a wait
     const end = time(r.ask_ends_at);
@@ -204,17 +339,23 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
     });
   }
 
-  // follow reads ha_status for planID, one read at a time and at least 2 s
-  // apart, until a final state. The first read's "unknown" goes to first
-  // (truthy: keep following); a later one is S11u. A wait that outlives its
+  // follow reads ha_status for planID, one read at a time and at least gap
+  // (2 s) apart, until a final state. The first read's "unknown" goes to
+  // first, a later one to again, else S11u (truthy: keep following). A first
+  // read that fails twice goes to failed, else S11. A wait that outlives its
   // end by 10 s shows S11 and is read every 15 s, for up to 15 minutes;
   // a change being applied is followed until it ends.
-  function follow(end, first) {
-    let askEnd = Number.isFinite(end) ? end : NaN, fails = 0, reads = 0, last = "";
+  function follow(end, first, again, gap, failed) {
+    gap = gap || FOLLOW_GAP;
+    let askEnd = Number.isFinite(end) ? end : NaN, fails = 0, reads = 0, tries = 0, last = "";
     const since = Date.now();
     const late = () => last !== "applying" && Number.isFinite(askEnd) && Date.now() > askEnd + LATE;
     const loop = () => {
-      if (last !== "applying" && Date.now() > (Number.isFinite(askEnd) ? askEnd : since) + GIVE_UP) return;
+      if (shown === "expired" || shown === "earlier") return; // a code's end stops following
+      if (tries++ && last !== "applying" && Date.now() > (Number.isFinite(askEnd) ? askEnd : since) + GIVE_UP) { // the first read always goes out
+        if (shown.startsWith("loading")) lost();
+        return;
+      }
       const started = Date.now();
       const next = (gap) => later(loop, gap - (Date.now() - started));
       status().then((s) => {
@@ -224,13 +365,15 @@ p { margin: 4px 0 0; overflow-wrap: anywhere; }
         const e = time(s.ask_ends_at);
         if (Number.isFinite(e)) askEnd = e;
         else if (s.status === "waiting" && s.ask_sent === true && !Number.isFinite(askEnd)) askEnd = Date.now() + 5 * 60000;
-        if (s.status === "unknown") { if (reads === 1 && first()) next(FOLLOW_GAP); else if (reads > 1) unknown(); return; }
+        if (s.status === "unknown") { if (reads === 1 ? first() : again ? again() : (unknown(), false)) next(gap); return; }
         if (s.status === "waiting" && late()) { lost(); return next(RETRY_GAP); }
-        if (state(s)) next(FOLLOW_GAP);
+        if (state(s)) next(gap);
       }, () => {
         fails++;
+        if (shown === "expired") return;
+        if (failed && !reads && fails >= 2) return failed();
         if (fails >= 2 || late()) lost();
-        next(fails >= 2 || late() ? RETRY_GAP : FOLLOW_GAP);
+        next(fails >= 2 || late() ? RETRY_GAP : gap);
       });
     };
     loop();
