@@ -90,7 +90,8 @@ func referenceFiles(paths runtimePaths) []string {
 }
 
 func (srv *mcpServer) listResources() (map[string]any, *rpcError) {
-	resources := []map[string]any{}
+	_, card := mcpApp()
+	resources := []map[string]any{{"uri": card, "name": "HA NOVA card", "mimeType": mcpAppMIME}}
 	for _, rel := range referenceFiles(srv.paths) {
 		resources = append(resources, map[string]any{"uri": mcpResourcePrefix + rel, "name": rel, "mimeType": "text/markdown"})
 	}
@@ -105,6 +106,9 @@ func (srv *mcpServer) readResource(raw json.RawMessage, modern bool) (map[string
 		URI string `json:"uri"`
 	}
 	_ = json.Unmarshal(raw, &params)
+	if card := mcpAppResource(params.URI); card != nil { // the card, before the skills
+		return card, nil
+	}
 	rel, prefixed := strings.CutPrefix(params.URI, mcpResourcePrefix)
 	notFound := &rpcError{Code: rpcInvalidParams, Message: "resource not found", Data: map[string]any{"uri": params.URI}}
 	if !modern { // the legacy revisions name this error -32002
