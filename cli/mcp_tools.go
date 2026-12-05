@@ -128,9 +128,9 @@ func mcpToolList(paths runtimePaths) []map[string]any {
 		if t.name == mcpSkillTool.name {
 			t.description = skillDescription(paths)
 		}
-		tools = append(tools, map[string]any{"name": t.name, "title": t.title, "description": t.description, "inputSchema": t.schema,
+		tools = append(tools, withCard(t.name, map[string]any{"name": t.name, "title": t.title, "description": t.description, "inputSchema": t.schema,
 			"annotations": map[string]any{"title": t.title, "readOnlyHint": t.readOnly, "destructiveHint": t.destructive,
-				"idempotentHint": t.idempotent, "openWorldHint": false}})
+				"idempotentHint": t.idempotent, "openWorldHint": false}}))
 	}
 	return tools
 }
