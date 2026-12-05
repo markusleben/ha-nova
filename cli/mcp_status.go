@@ -166,7 +166,7 @@ func (srv *mcpServer) statusOf(id string) map[string]any {
 		}
 		return kept.fields
 	}
-	var fields map[string]any
+	fields := waitFields(job) // one snapshot: a tap may land while this answers
 	switch {
 	case jobDone(job):
 		c, ok := keepAttempt(job) // a result ha_apply runs again (a code, BUSY) isn't final
@@ -174,8 +174,7 @@ func (srv *mcpServer) statusOf(id string) map[string]any {
 			return nil
 		}
 		return c.fields
-	case waitFields(job) != nil:
-		fields = waitFields(job)
+	case fields != nil:
 		fields["status"], fields["say"] = "waiting", sayNotRun(job.lang)
 	case srv.chat == nil && job.asking.Load() != 0: // this computer's window, phone, or page asks
 		fields = map[string]any{"status": "waiting", "say": sayNotRun(job.lang)}
