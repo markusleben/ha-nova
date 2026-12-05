@@ -20,11 +20,11 @@ import (
 // real v0.31.0 binary on the same body.
 func TestMacRepairWarningLeadsTheOldCLIUpdateNotice(t *testing.T) {
 	const warning = "Updating a Mac from 0.31? HA NOVA asks you to pair it again once."
-	highlights := deriveReleaseHighlights(publishedStableReleaseBody(t, "v0.39.0"))
+	highlights := deriveReleaseHighlights(publishedStableReleaseBody(t, "v0.40.0"))
 	if len(highlights) == 0 || highlights[0].Kind != releaseHighlightKindAction || !strings.HasPrefix(highlights[0].Text, warning) {
 		t.Fatalf("first action item %+v, want it to start with %q", highlights, warning)
 	}
-	const headline = "Add Zigbee devices from chat."
+	const headline = "Close pairing early without an extra OK."
 	if got := releaseHeadline(highlights); got != headline {
 		t.Fatalf("headline %q, want the release's first new feature %q", got, headline)
 	}

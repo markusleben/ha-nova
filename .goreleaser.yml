@@ -78,20 +78,21 @@ release:
 
     ## New Features
 
-    - **Add Zigbee devices from chat.** With ZHA or Zigbee2MQTT, HA NOVA helps you get the device ready, usually opens the network after one preview, and closes it once the device joins, then names it and puts it in a room.
-    - **A device Home Assistant discovered gets its name and room the same way.** If its entity ids don't match the new name, HA NOVA offers once to rename them.
+    - **Close pairing early without an extra OK.** Say "close it" while a Zigbee network is open, and it closes at once. It still asks if closing it would set off an automation that unlocks, opens, or disarms something.
+    - **Shorter previews.** A preview lists the reasons that decided whether HA NOVA asks, at most 8, plus a count per kind. `--all-reasons` shows every one.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent, and Zigbee2MQTT pairing can need an extra OK.
-    - **Pairing asks for your OK when your home has an enabled automation, or a script, that unlocks, opens, or disarms something.** You confirm opening and closing the network as you would an unlock.
+    - **Update the NOVA App, or closing pairing still asks on the phone.** An older App asks for your OK to close the network, so nothing runs without one.
+    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. ChatGPT reminds you once.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 
     ## Bug Fixes
 
-    - **`ha-nova chat-apps status` no longer calls Home Assistant's own address the saved Link address.**
+    - **Reads the App didn't answer no longer stop a change.** HA NOVA now tries them again one at a time, so a burst of reads, for example right after an App update, no longer ends in "the Relay could not be reached".
+    - **When ChatGPT on a phone doesn't allow a step, the assistant says so.** It no longer claims that ChatGPT on a phone can't make changes, and for a delete it links your automations or scripts in Home Assistant.
 
     Stable install commands are release-pinned for this tag.
 
