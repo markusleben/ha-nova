@@ -91,7 +91,7 @@ old_cli() {
     "$tmp/ha-nova-linux-amd64" "$@"
 }
 text="$(old_cli text check-update --quiet 2>&1 || true)"
-if ! grep -qF "HA NOVA 0.40.0 is ready" <<<"$text" || ! grep -qxF "New: Close pairing early without an extra OK." <<<"$text"; then
+if ! grep -qF "HA NOVA 0.40.0 is ready" <<<"$text" || ! grep -qxF "New: Close Zigbee pairing early without an extra OK." <<<"$text"; then
   printf '%s\n' "$text" >&2
   echo "v0.31.0's update notice should name 0.40.0 and lead with the release's first new feature." >&2
   exit 1

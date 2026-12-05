@@ -54,16 +54,16 @@ describe("release notes contract", () => {
     // 0.40 changes the server instructions (#1362), so the tools version changes and ChatGPT asks once for a Refresh.
     expect(stableNotes).toContain("**Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh.");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Close pairing early without an extra OK\.\*\* Say "close it"/);
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*Close Zigbee pairing early without an extra OK\.\*\* Say "close it"/);
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
     // 0.40: plan output keeps the deciding reasons plus a count per code (#1359).
-    expect(stableNotes).toContain("**Shorter previews.** A preview lists the reasons that decided whether HA NOVA asks, at most 8, plus a count per kind. `--all-reasons` shows every one.");
-    // 0.40: an older App still rates the close typed and asks on the phone (428), which fails safe (#1361).
-    expect(stableNotes).toContain("**Update the NOVA App, or closing pairing still asks on the phone.**");
+    expect(stableNotes).toContain("**Shorter previews.** A long list of reasons now shows at most 8, led by the ones that decided whether HA NOVA asks, plus a count per kind. `--all-reasons` shows every one.");
+    // 0.40: an older App may still rate the close typed and hold it for a person (428), which fails safe (#1361).
+    expect(stableNotes).toContain("**Update the NOVA App, or closing pairing may still ask for your OK.**");
     // Fixes: dropped reads retry one at a time (#1360, #1358); ChatGPT's own refusal named honestly (#1362).
-    expect(stableNotes).toContain("**Reads the App didn't answer no longer stop a change.**");
+    expect(stableNotes).toContain("**Dropped reads are retried one at a time.**");
     expect(stableNotes).toContain("**When ChatGPT on a phone doesn't allow a step, the assistant says so.**");
     // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
     expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");

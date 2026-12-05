@@ -78,21 +78,21 @@ release:
 
     ## New Features
 
-    - **Close pairing early without an extra OK.** Say "close it" while a Zigbee network is open, and it closes at once. It still asks if closing it would set off an automation that unlocks, opens, or disarms something.
-    - **Shorter previews.** A preview lists the reasons that decided whether HA NOVA asks, at most 8, plus a count per kind. `--all-reasons` shows every one.
+    - **Close Zigbee pairing early without an extra OK.** Say "close it" while it is open, and it closes at once. It still asks if closing could set off an unlock, an opening, or a disarm, or if HA NOVA can't check that.
+    - **Shorter previews.** A long list of reasons now shows at most 8, led by the ones that decided whether HA NOVA asks, plus a count per kind. `--all-reasons` shows every one.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **Update the NOVA App, or closing pairing still asks on the phone.** An older App asks for your OK to close the network, so nothing runs without one.
-    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. ChatGPT reminds you once.
+    - **Update the NOVA App, or closing pairing may still ask for your OK.** An older App can hold the close until you confirm it, so it never runs with less than before.
+    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. HA NOVA reminds you once in the chat.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 
     ## Bug Fixes
 
-    - **Reads the App didn't answer no longer stop a change.** HA NOVA now tries them again one at a time, so a burst of reads, for example right after an App update, no longer ends in "the Relay could not be reached".
-    - **When ChatGPT on a phone doesn't allow a step, the assistant says so.** It no longer claims that ChatGPT on a phone can't make changes, and for a delete it links your automations or scripts in Home Assistant.
+    - **Dropped reads are retried one at a time.** When several reads get no answer at once, for example after an App update, HA NOVA retries them one after another, so they rarely end in "the Relay could not be reached".
+    - **When ChatGPT on a phone doesn't allow a step, the assistant says so.** It no longer claims that ChatGPT on a phone can't make changes. For a blocked automation or script delete, it links that list in Home Assistant.
 
     Stable install commands are release-pinned for this tag.
 
