@@ -47,7 +47,7 @@ func cardLabels(lang string) map[string]string {
 		"badge_ok": confirmT(lang, "app.badge.ok"), "badge_code": confirmT(lang, "app.badge.code"), "phone_next": confirmT(lang, "app.phone_next"),
 		"show_all": confirmT(lang, "app.show_all", "count", "{count}"), "show_less": confirmT(lang, "app.show_less"),
 		"expired": confirmT(lang, "app.expired"), "ask_again": confirmT(lang, "app.ask_again"),
-		"msg_ask_again": confirmT(lang, "app.msg.ask_again", "goal", "{goal}"), "chat_note": confirmT(lang, "say.chat_note"),
+		"msg_ask_again": confirmT(lang, "app.msg.ask_again"), "ask_manual": confirmT(lang, "app.ask_manual"), "chat_note": confirmT(lang, "say.chat_note"),
 	}
 	plural := func(name, one, other string) { // the card picks the form; {count} stays for it
 		labels[name+"_one"], labels[name+"_other"] = strings.Replace(one, "1", "{count}", 1), strings.Replace(other, "2", "{count}", 1)

@@ -181,14 +181,14 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   // askAgain: the one message a card sends, only on a click and only for a
   // fresh preview; then every control on the card turns off.
   function askAgain() {
-    if (!goal) return null;
     const b = el("button", L("ask_again"), "go");
     b.type = "button";
     b.addEventListener("click", () => {
       if (asked || torn) return;
       asked = true;
       for (const x of card.querySelectorAll("button")) x.disabled = true;
-      request("ui/message", { role: "user", content: [{ type: "text", text: L("msg_ask_again", { goal }) }] }, 30000).catch(() => {});
+      const manual = () => { if (!torn) card.append(el("p", L("ask_manual"), "muted")); };
+      request("ui/message", { role: "user", content: [{ type: "text", text: L("msg_ask_again") }] }, 30000).then((res) => { if (res && res.isError) manual(); }, manual);
     });
     const foot = el("div", "", "foot");
     foot.append(b);
@@ -227,12 +227,10 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   // may be drawn again after the plan ran or ended.
   function plan(r) {
     const p = r.plan, ch = str(p.channel), code = str(p.code), end = time(p.expires_at);
-    if (ch === "phone" || ch === "relay") {
-      return draw("phone_plan", el("p", L("badge_phone"), "badge"), title(), reasonLine(r), ...rowList(r.rows), el("p", L("phone_next"), "muted"));
-    }
+    const phone = ch === "phone" && !code && Number.isFinite(end);
     const ok = !code && !ch && r.ready === true && r.tier === "preview" && str(r.button) !== "" && Number.isFinite(end);
-    const typed = /^[0-9]{4,8}$/.test(code) && Number.isFinite(end);
-    if (!ok && !typed) return notReady();
+    const typed = /^[0-9]{4,8}$/.test(code) && ch === "chat" && r.ready === true && Number.isFinite(end);
+    if (!phone && !ok && !typed) return notReady(); // a relay may ask in a window or on the NOVA page: the reply says where
     loading();
     const showCode = () => {
       if (Date.now() >= end) { expired(false); return false; }
@@ -241,6 +239,7 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
     };
     follow(NaN, () => {
       if (Date.now() >= end) { earlier(); return false; }
+      if (phone) { draw("phone_plan", el("p", L("badge_phone"), "badge"), title(), reasonLine(r), ...rowList(r.rows), el("p", L("phone_next"), "muted")); return false; }
       if (ok) { okCard(r, end); return false; }
       return showCode();
     }, typed ? showCode : null, typed ? 5000 : FOLLOW_GAP, notReady);
@@ -282,7 +281,6 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
     request("tools/call", { name: "ha_apply", arguments: { plan_id: planID } }, 120000).then((res) => {
       const r = res && res.structuredContent;
       if (!r || typeof r !== "object" || r.schema_version !== 1) return seeReply();
-      if (str(r.goal)) goal = r.goal;
       const code = r.error && typeof r.error === "object" ? str(r.error.code) : "";
       if (code === "PLAN_EXPIRED") return expired(true);
       if (r.status === "drift") return changed(true);
@@ -353,6 +351,7 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
     const since = Date.now();
     const late = () => last !== "applying" && Number.isFinite(askEnd) && Date.now() > askEnd + LATE;
     const loop = () => {
+      if (shown === "expired" || shown === "earlier") return; // a code's end stops following
       if (tries++ && last !== "applying" && Date.now() > (Number.isFinite(askEnd) ? askEnd : since) + GIVE_UP) { // the first read always goes out
         if (shown.startsWith("loading")) lost();
         return;
@@ -371,6 +370,7 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
         if (state(s)) next(gap);
       }, () => {
         fails++;
+        if (shown === "expired") return;
         if (failed && !reads && fails >= 2) return failed();
         if (fails >= 2 || late()) lost();
         next(fails >= 2 || late() ? RETRY_GAP : gap);

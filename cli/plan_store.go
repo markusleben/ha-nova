@@ -123,7 +123,6 @@ func buildCallPlan(e *tierEngine, env *verbEnvelope, req planCallRequest, target
 	env.everyday = callEveryday(textLang(plan), e.s, action)
 	if env.Status == "needs_confirmation" {
 		env.Say, plan.Prompt = confirmationSay(e, env, plan, ""), confirmationPrompt(e, env, plan, "")
-		cardPlanFields(e, env, plan)
 	}
 	return plan, err
 }

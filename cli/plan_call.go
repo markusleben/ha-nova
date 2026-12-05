@@ -186,11 +186,17 @@ func (req planCallRequest) validate() error {
 }
 
 func planCall(paths runtimePaths, s *relaySession, env *verbEnvelope, req planCallRequest) error {
-	_, plan, err := computeCallPlan(s, env, req)
+	e, plan, err := computeCallPlan(s, env, req)
 	if err != nil {
 		return err
 	}
-	return savePlan(paths, plan, s.transport.Credential)
+	if err := savePlan(paths, plan, s.transport.Credential); err != nil {
+		return err
+	}
+	if env.Status == "needs_confirmation" { // only a stored preview: a card may act on it
+		cardPlanFields(e, env, plan)
+	}
+	return nil
 }
 
 // computeCallPlan resolves, tiers, and builds the plan (not stored). plan
