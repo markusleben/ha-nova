@@ -536,3 +536,202 @@ standing recheck stay here.
   test bed pin moves, or before the next release cycle. Re-check that
   `supervisor/api` stays administrator-only, and re-read `zha.permit`,
   `mqtt.publish` and `get_automatic_entity_ids` at the stable tag.
+
+## 2026-12-05 — pre-release screen (v0.40.0 cycle): HA 2026.12.0 stable + contributors blog + HACS + Supervisor + Zigbee2MQTT + my.home-assistant.io
+
+- Window screened: Core releases after `2026.12.0b6` (two: `2026.12.0b7`
+  of 2026-12-02 16:16 UTC and `2026.12.0` stable of 2026-12-02 18:57 UTC,
+  published the evening of the last screen; no `2026.12.x` patch is out
+  yet, and the stable and beta channels both list Core `2026.12.0` and
+  Supervisor `2026.12.0`); contributors.home-assistant.io/blog after
+  2026-12-02 (one post: 2026-12-03 the Marketplace filters on
+  `connectivity`, custom integrations only; it touches no pinned
+  surface); HACS releases after `2.0.5` (none; `2.0.5` of 2025-01-28 is
+  still the newest); Supervisor releases after `2026.12.0` (none);
+  Zigbee2MQTT after `2.14.4` (none; `dev` carries only dependency bumps,
+  no release); my.home-assistant.io `redirect.json` changes since
+  2026-11-24 (Marketplace redirect params, the `cloud` redirect renamed
+  `link` with `cloud` kept as the legacy key).
+- One skill-relevant hit, a watch item for the Zigbee pairing flow, not a
+  broken WS shape: Core `2026.12.0` makes ZHA create child devices
+  (release post, "Zigbee Home Automation", #194481: multi-gang switches
+  and relays, power strips, dual dimmers, cover modules, dual plugs and
+  valves get one child device per output; only devices the ZHA library
+  and its quirks list are split). `config/device_registry/list` returns
+  them (`config/device_registry.py:96`, `chain(registry.devices,
+  registry.child_devices)`, the same since `2026.9`) as reduced rows
+  without `manufacturer` and `model`, with `parent_device_id` and the
+  same singular `config_entry_id` (`helpers/device_registry.py:957`,
+  `ChildDeviceEntry.dict_repr`; ZHA builds them in `zha/entity.py:148`
+  through `ChildDeviceInfo`). Effect on `origin/release/0.40`:
+  - `skills/integration-setup/pairing.md:19` (baseline: "rows whose
+    singular `config_entry_id` is the `zha` entry") counts child rows,
+    and the jq filter on line 17 (`manufacturer`, `model`) leaves them
+    null.
+  - `pairing.md:39` ("new ids are new devices"; "Two or more: close
+    first, then list them and ask which is which") makes one joined
+    multi-output plug read as several new devices, and the person is asked
+    "which is which" for one physical device; the name and room step then
+    has no single row to name.
+  - `skills/integration-setup/add-device.md:14` ("Exactly one: Name and
+    Room. None or several: list them and ask") degrades the same way for
+    Matter and HomeKit Device multi-outlet devices, which the same release
+    splits into child devices (release post, "Matter", #186033;
+    "HomeKit Device"). It asks, never guesses, so it is noise, not a wrong
+    action.
+  - Zigbee2MQTT rows are unaffected (the skill matches `mqtt` identifiers
+    `zigbee2mqtt_0x…`; the release notes name no MQTT child devices).
+  - Not run on a real ZHA multi-gang device: that a new multi-output
+    device shows as a main row plus child rows is read from the Core
+    source and the release post, and the ZHA split list lives in the
+    ZHA library, not in Core. The `2026-12-02` entry did not flag it
+    although ZHA `2.5.0` (#194481, merged 2026-11-25) was already in
+    `b6`. Suggested fix for the next train: count only rows without
+    `parent_device_id` as devices in the pairing baseline, watch and
+    name steps (children belong to their parent), and say so in
+    `pairing.md` and `add-device.md` step 4; no CLI change is needed
+    (`cli/tier_device.go:98-126` already reads `parent_device_id`).
+    Tracked as #1363 for 0.41.
+- The rest of the `b6...2026.12.0` compare (16 commits, 55 files, 32
+  outside `tests/`) is integration fixes (Nintendo, universal media
+  player, Nmap Tracker, PECO, Whirlpool, Wyoming, Miele, Marketplace
+  catalog name), the frontend bump to `20261125.4` and the version
+  bump. Items worth knowing, none breaking a pinned shape:
+  - `helpers/trigger/__init__.py` and `helpers/automation.py` (#196035,
+    "Fix validation error paths for trigger and condition options") only
+    change where a validation error is reported (`options` prefix for
+    fields moved to or from the top level); the accepted shapes are
+    unchanged, so the automation consumer walk in `cli/tier_zigbee.go`
+    reads the same `triggers`/`trigger`, `platform`/`trigger` keys.
+  - Calendar, KNX, sun, zone, webostv and Z-Wave JS triggers and
+    conditions changed in the same fix (error paths only); none is
+    pinned in `skills/**` or `cli/*.go`.
+  - No file under `components/hassio/`, `components/config/`,
+    `components/search/`, `components/mqtt/`, `components/template/`,
+    `components/zha/`, `helpers/script.py`, `helpers/service.py` or
+    `helpers/config_validation.py` is in the compare, so every shape read
+    at `b6` on 2026-12-02 holds at stable.
+- Release post "Backward-incompatible changes" screened against the
+  pinned surfaces (https://www.home-assistant.io/blog/2026/12/02/release-202612/,
+  read in full): the Supervisor entry is the already-carried one (see
+  the stable-day re-check below); the integration entries (AccuWeather,
+  AprilAire, BSB-LAN, Matter and Z-Wave cover device classes, UniFi,
+  Vallox and others) change entity or attribute values of those
+  integrations, not WS or REST shapes. "Home Assistant Cloud is now Home
+  Assistant Link": the user copy already says Link; the redirect key is
+  `link` (`cloud` stays as its legacy key in `ha-panel-my.ts` of
+  frontend `20261125.5`), and the repo uses neither. Zigbee, Matter and
+  HomeKit child devices are the hit above. Custom-integration changes in
+  the post (Apps lose four default Linux capabilities, the multicast
+  plugin deprecation, device info deprecations) touch no pinned surface;
+  the Supervisor capability change is the 2026-12-02 "watch" for a fresh
+  App install and is unchanged: `nova/config.yaml` declares no
+  `privileged` list, the Relay is an HTTP/TLS service, and the App promote
+  proof on a fresh VM covers it. For app developers, ingress requests now
+  also carry `X-Forwarded-Prefix` (same value as `X-Ingress-Path`, which
+  is deprecated and removed in HA 2027.12); `nova/src`, `cli/` and
+  `skills/` read neither header.
+- Carry-over closed: `supervisor/api` is administrator-only at stable
+  (`hassio/websocket_api.py`: `@websocket_api.require_admin` at line 111
+  directly above `@websocket_api.websocket_command` with
+  `Required(WS_TYPE): WS_TYPE_API`, at `2026.12.0`); the release post
+  lists it as a breaking change for non-administrator custom clients,
+  which should move to `supervisor/ingress/info`, `supervisor/ingress/session`
+  and `supervisor/ingress/validate_session`. `cli/cloud_ha_api.go:199,241`
+  and `cli/ha_supervisor_app.go:128` call it with the paired
+  administrator's token, so no change; a non-administrator token there
+  fails closed on both sides.
+- The 0.40 train (`488cf02b..origin/release/0.40`, head `963135d7`:
+  #1359 plan reasons output, #1360 relay read retries, #1361 Zigbee2MQTT
+  close tier, #1362 ChatGPT wording and the redirect link) names these
+  upstream surfaces newly in `skills/` and `cli/`; each exists with the
+  pinned shape at `2026.12.0` or the Zigbee2MQTT tag named:
+  - Entity registry rows with `platform` and `unique_id`
+    (`cli/tier_zigbee.go:265`, `closeListeners`, finds the bridge's
+    "Permit join" switch by `platform == "mqtt"` and a `unique_id` that
+    starts `bridge_`, contains `_permit_join` and ends `_zigbee2mqtt`):
+    `config/entity_registry/list` rows carry both (`helpers/entity_registry.py:403-425`,
+    `as_partial_dict`). Zigbee2MQTT `2.14.4` (`dev` identical)
+    discovery gives `unique_id = bridge_<ieee>_permit_join_<base_topic>`
+    (`lib/extension/homeassistant.ts:493` `ID: bridge_<ieee>`, `:1869`,
+    the switch at `:2428-2444` with `command_topic: <base>/request/permit_join`,
+    `payload_on {"time": 254}`, `payload_off {"time": 0}`), so the
+    default `zigbee2mqtt` base topic matches the suffix. Known limit
+    unchanged and by design: a custom `base_topic` neither matches this
+    suffix nor `zigbeePermitTopic` (default base only).
+  - Zigbee2MQTT `bridge/request/permit_join` (`bridge.ts` identical
+    between `2.14.4` and `dev`): the `{"time": 0}` close the train now
+    treats as an ordinary call; unchanged from the 2026-12-02 read.
+  - Automation and script consumer shapes the close scan reads
+    (`cli/tier_zigbee.go` `closeConsumer`, `templateReaction`,
+    `mqttTriggerOnBridge`, `topicReachesBridge`): `mqtt` trigger `topic`
+    is `valid_subscribe_topic_template`, so a template or a wildcard
+    filter is valid (`mqtt/trigger.py:43-46`; the CLI treats a templated
+    topic and any filter reaching `zigbee2mqtt/bridge/#` as reaching the
+    bridge); `template` trigger requires `value_template`
+    (`template/trigger.py:32-35`); `wait_template` and
+    `wait_for_trigger` keys exist (`helpers/config_validation.py:2024`,
+    `:2085`); `event` triggers on `state_changed` and the `*` wildcard
+    are as before. None of these files is in the `b6...2026.12.0`
+    compare.
+  - my.home-assistant.io redirects `automations` and `scripts` with the
+    `search` parameter (`cli/mcp_server.go:84-85`, the delete hand-off
+    link `https://my.home-assistant.io/redirect/automations/?search=<name>`
+    and `redirect/scripts/`): both exist in `redirect.json` (`introduced`
+    2021.3) with `params.search: string?`; the frontend resolves them
+    (`ha-panel-my.ts`: `automations` → `/config/automation/dashboard`,
+    `scripts` → `/config/script/dashboard`, `automationsTableParams` and
+    `scriptsTableParams` list `search`) in `20261125.4` (Core `2026.12.0`
+    pin), `20261125.5` (newest stable) and `20261028.8` (Core `2026.11.3`
+    pin), so the link works on both stable lines. The `cloud` to `link`
+    rename (my.home-assistant.io #847) does not touch these.
+    `cli/setup_urls.go` (not in this train) still builds
+    `/_my_redirect/supervisor_addon?addon=`; `supervisor_addon` is the
+    legacy key of `supervisor_app` (`introduced` 2026.2), and the
+    frontend `20261125.5` still lists `supervisor_addon` with `addon`
+    and optional `repository_url`.
+  - Existing names the train reuses, unchanged: `zha.permit` (shape and
+    `duration` 0-254 as on 2026-12-02, `zha/helpers.py:1956-1968`,
+    `zha/services.py:247`, `zha/services.yaml`), `mqtt.publish`
+    (`mqtt/services.py:46,192-193`, still an administrator service),
+    `config/entity_registry/get_automatic_entity_ids`
+    (`config/entity_registry.py:350-363`, `entity_ids` required,
+    optional `overrides`), `config/device_registry/list`
+    (`config/device_registry.py:80-100`, see the hit above).
+  - #1359 (plan reasons output) and #1360 (relay read retries, Go-side
+    idle timeout and redial order toward the Relay) add no Home Assistant
+    route; #1362 changes only wording plus the link above.
+- Test bed pin: `scripts/e2e/testbed/docker-compose.yml:8` and
+  `README.md:319` still pin `homeassistant/home-assistant:2026.11.3`, and
+  `scripts/e2e/vm-lane/run.mjs:35` `2026.11.1`; both pass on the older
+  stable line. The bed has not run against `2026.12.0`; the child-device
+  hit above needs a ZHA multi-output device or a stubbed child row to
+  reproduce, which the bed's Zigbee2MQTT stand-in does not cover.
+- Source checked: [Core releases (API listing)](https://api.github.com/repos/home-assistant/core/releases?per_page=8),
+  the [2026.12.0b6...2026.12.0 compare](https://github.com/home-assistant/core/compare/2026.12.0b6...2026.12.0)
+  (file list and diff), the [2026.12 release post](https://www.home-assistant.io/blog/2026/12/02/release-202612/)
+  and [changelog](https://www.home-assistant.io/changelogs/core-2026.12),
+  the [stable](https://version.home-assistant.io/stable.json) and
+  [beta](https://version.home-assistant.io/beta.json) channels,
+  [contributors blog](https://contributors.home-assistant.io/blog/)
+  (feed, plus the 2026-12-03 post),
+  [HACS releases](https://github.com/hacs/integration/releases),
+  [Supervisor releases](https://github.com/home-assistant/supervisor/releases),
+  [Zigbee2MQTT releases](https://github.com/Koenkk/zigbee2mqtt/releases)
+  and `lib/extension/homeassistant.ts`, `lib/extension/bridge.ts` at
+  `2.14.4` and `dev`,
+  [my.home-assistant.io redirect.json](https://raw.githubusercontent.com/home-assistant/my.home-assistant.io/main/redirect.json),
+  frontend `src/panels/my/ha-panel-my.ts` at `20261125.5`, `20261125.4`
+  and `20261028.8`; Core `2026.12.0` `hassio/websocket_api.py`,
+  `zha/services.py`, `zha/helpers.py`, `zha/services.yaml`, `zha/entity.py`,
+  `mqtt/services.py`, `mqtt/trigger.py`, `template/trigger.py`,
+  `config/entity_registry.py`, `config/device_registry.py`,
+  `helpers/device_registry.py`, `helpers/entity_registry.py`,
+  `helpers/config_validation.py`. The developers.home-assistant.io blog
+  feed was not used separately: its RSS URL returns the identical
+  contributors feed.
+- Next screen: on the first `2026.12.x` patch or before the next release
+  cycle. Re-read `config/device_registry/list` row shapes and the ZHA
+  child-device list (ZHA `2.5.x` quirks) once the pairing skills handle
+  child rows, and re-check that `supervisor/api` stays
+  administrator-only.
