@@ -33,7 +33,8 @@ func TestMCPAppCardFile(t *testing.T) {
 			t.Errorf("%s: %d labels", lang, len(labels[lang]))
 		}
 		for key, text := range labels[lang] {
-			if text == "" || key == "time_left" && !strings.Contains(text, "{time}") {
+			counts := strings.HasSuffix(key, "_one") || strings.HasSuffix(key, "_other") || key == "show_all"
+			if text == "" || key == "time_left" && !strings.Contains(text, "{time}") || counts != strings.Contains(text, "{count}") {
 				t.Errorf("%s %s: %q", lang, key, text)
 			}
 		}
@@ -43,14 +44,14 @@ func TestMCPAppCardFile(t *testing.T) {
 	}
 }
 
-// Only ha_apply links the card; resources/read serves it before the skills,
+// Only ha_plan and ha_apply link the card; resources/read serves it before the skills,
 // with no csp, and nothing for another ui address.
 func TestMCPAppLinkAndResource(t *testing.T) {
 	_, uri := mcpApp()
 	for _, tool := range mcpToolList(runtimePaths{}) {
 		meta, _ := tool["_meta"].(map[string]any)
 		ui, _ := meta["ui"].(map[string]any)
-		if linked := ui["resourceUri"] == uri && meta["ui/resourceUri"] == uri; linked != (tool["name"] == "ha_apply") {
+		if linked := ui["resourceUri"] == uri && meta["ui/resourceUri"] == uri; linked != (tool["name"] == "ha_apply" || tool["name"] == "ha_plan") {
 			t.Errorf("%s: _meta %v", tool["name"], meta)
 		}
 	}
