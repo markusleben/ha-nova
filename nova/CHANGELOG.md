@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [Relay 0.13.39] - 2026-12-05
+
+### Changed
+- Chat apps get HA NOVA 0.40.0: shorter plan output (at most 8 reasons plus a count per kind), dropped reads retried one at a time, and an honest answer when ChatGPT itself stops a step, with the Home Assistant list link for a blocked automation or script delete.
+- This App's safety check rates closing a Zigbee network with HA NOVA 0.40's rules: a ZHA close is ordinary, and a Zigbee2MQTT close is ordinary unless the close itself could set off an unlock, opening, or disarm, or can't be checked.
+
+### Upgrade notes
+- Computers on HA NOVA 0.40.0 ask you to update this App. Update this App first, then each computer.
+- ChatGPT users Refresh HA NOVA once under chatgpt.com/plugins after this update; the chat asks once.
+- Going back to App 0.13.38: its safety check may rate a Zigbee close typed and holds it for a person's OK on the phone or the NOVA page (stricter, never looser). Everything else keeps working.
+
 ## [Relay 0.13.38] - 2026-12-02
 
 ### Changed
