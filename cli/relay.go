@@ -926,6 +926,7 @@ func relayRequestOutcomeUnknownMessage(baseURL string, err error, demo bool) str
 type relayOutcomeUnknownError struct {
 	message string
 	cause   error
+	code    string // the Relay's own error code, when it sent one (UPSTREAM_WS_TIMEOUT)
 }
 
 func (e *relayOutcomeUnknownError) Error() string {

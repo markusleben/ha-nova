@@ -99,6 +99,7 @@ func TestMatterCommissionShapes(t *testing.T) {
 		"another field":                    matterItem(`{"type":"matter/commission","code":"34970112332","ip_addr":"10.0.0.9"}`),
 		"no pairing code":                  matterItem(`{"type":"matter/commission","code":"3497011233"}`),
 		"with another step":                "[" + rawItem("", `{"type":"matter/commission","code":"34970112332"}`) + "," + rawItem("", `{"type":"input_boolean/create","name":"Guest"}`) + "]",
+		"a field twice":                    matterItem(`{"type":"matter/commission","code":"34970112332","code":"34970112333"}`),
 		"on the network by address":        matterItem(`{"type":"matter/commission_on_network","pin":34970112}`),
 		"inside a collect_events envelope": matterItem(`{"message":{"type":"matter/commission","code":"34970112332","network_only":true},"collect_events":{"max_events":1}}`),
 	} {
@@ -129,6 +130,7 @@ func TestMatterCommissionApply(t *testing.T) {
 		{"accepted", "", "", nil},
 		{"refused, Home Assistant's message repeating the code", "failed", "refused", fakeRelayFailure{"UPSTREAM_WS_COMMAND_ERROR", "HA rejected 'matter/commission': 1: commissioning with " + matterTestCode + " failed"}},
 		{"the Relay stops waiting", "unverified", "still adding the device", fakeRelayFailure{"UPSTREAM_WS_TIMEOUT", "WS request timed out after 10000ms"}},
+		{"the Relay fails otherwise", "unverified", "can't tell whether Home Assistant got the request", fakeRelayFailure{"UPSTREAM_ERROR", "boom " + matterTestCode}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, sent := matterHome(tc.answer)
@@ -164,6 +166,7 @@ func TestMatterAnswerThroughTheApp(t *testing.T) {
 	for response, want := range map[string]string{
 		`{"ok":true,"data":{"node":"` + matterTestCode + `"}}`:                                                  `{"ok":true,"data":null}`,
 		`{"ok":false,"error":{"code":"UPSTREAM_WS_COMMAND_ERROR","message":"bad code ` + matterTestCode + `"}}`: `{"ok":false,"error":{"code":"UPSTREAM_WS_COMMAND_ERROR","message":"Home Assistant did not add the device; its own message is not shown, as it can repeat the code"}}`,
+		`{"ok":false,"error":{"code":"UPSTREAM_WS_TIMEOUT","message":"WS request timed out"}}`:                  `{"ok":false,"error":{"code":"UPSTREAM_WS_TIMEOUT","message":"the Relay stopped waiting; Home Assistant may still be adding the device"}}`,
 	} {
 		got, err := gateRedact(runtimePaths{}, "ws", []byte(`{"type":"matter/commission","code":"`+matterTestCode+`","network_only":true}`), []byte(response))
 		if err != nil || string(got.(map[string][]byte)["response_b64"]) != want {
@@ -287,5 +290,17 @@ func TestSmartStartKeysHiddenInAnswers(t *testing.T) {
 	got := string(redactSecrets([]byte(`[{"id":"d1","identifiers":[["zwave_js","provision_51525-35455-41424-34445-31323-33435-21222-32425"]]},{"dsk":"51525-35455-41424-34445-31323-33435-21222-32425","nodeId":4}]`), true))
 	if strings.Contains(got, "51525") || !strings.Contains(got, "provision_") {
 		t.Fatalf("redacted %s", got)
+	}
+}
+
+func TestPairingAskedAlone(t *testing.T) {
+	f, _ := matterHome(nil)
+	paths, _, _ := listeningRelay(t, f)
+	ask, err := gatePrepareAsk(paths, "Laptop", []gateAskRequest{
+		{Endpoint: "ws", Body: []byte(`{"type":"matter/commission","code":"` + matterTestCode + `","network_only":true}`)},
+		{Endpoint: "ws", Body: []byte(`{"type":"input_boolean/create","name":"Guest"}`)},
+	})
+	if err != nil || ask.Verdict != gateRefuse || ask.Body != "" {
+		t.Fatalf("bundled ask: %+v %v", ask, err)
 	}
 }

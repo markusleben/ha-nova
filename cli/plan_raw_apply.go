@@ -145,9 +145,10 @@ func executeRaw(paths runtimePaths, s *relaySession, env *verbEnvelope, items []
 		sent = true
 		data, werr := s.sendWrite(item.Endpoint, body)
 		status, why := rawSent(item.Endpoint, body, data, werr)
-		adds := pairingType(item.Endpoint, payload) != ""
+		wsType := pairingType(item.Endpoint, payload)
+		adds, unsure := wsType != "", ""
 		if adds {
-			status, why = pairingOutcome(status, werr)
+			status, why, unsure = pairingOutcome(wsType, status, werr)
 		}
 		settleNamesUndo(paths, s, env, namesUndo, status)
 		if status != "done" && snapshot {
@@ -165,8 +166,8 @@ func executeRaw(paths runtimePaths, s *relaySession, env *verbEnvelope, items []
 		if status != "done" {
 			err := stop(i, status, why)
 			if adds && status == "unknown" {
-				env.Say = "Home Assistant is still adding the device, so I can't say yet whether it worked. I didn't try again."
-				env.Error.Next = "Never apply this plan again. Watch for the new device as the pairing guide says; if none appears, tell the user it wasn't added and offer one more try."
+				env.Say = unsure
+				env.Error.Next = "Never apply this plan again. Watch for the new device as pairing-codes.md says; if none appears, tell the user it wasn't added and offer one more try with a new plan."
 			}
 			if failure := (*verbFailure)(nil); errors.As(werr, &failure) && gateChatPart[failure.next] != "" && errors.Is(werr, errNothingSent) {
 				env.Error.Next = failure.next // a chat app's own words: planning it again the same way meets the same refusal (gate_client.go)
