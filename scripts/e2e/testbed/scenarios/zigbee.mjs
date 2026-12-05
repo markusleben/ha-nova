@@ -50,8 +50,8 @@ async function bridge(t, cleanups) {
     }
   });
   cleanups.push(stop);
-  await publish(PERMIT, "probe", false);
-  await t.until(() => probed, "setup: the bridge stand-in never heard the broker");
+  // Home Assistant confirms a subscription before the broker has it: probe until one arrives.
+  await t.until(async () => probed || void (await publish(PERMIT, "probe", false)), "setup: the bridge stand-in never heard the broker");
   await t.until(async () => (await t.state(SWITCH).catch(() => null))?.state === "off", "the bridge's permit-join switch never appeared off");
   return {
     sent: (time) => requests.filter((r) => r === time).length,
