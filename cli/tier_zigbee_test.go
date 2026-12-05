@@ -73,8 +73,8 @@ func TestZigbeeJoinTiers(t *testing.T) {
 			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "any automation that unlocks makes the open typed, whatever its trigger", setup: unlocksOnHall,
 			args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
-		{name: "any automation that unlocks makes the close typed too", setup: unlocksOnHall,
-			args: []string{"zha.permit", "--set", "duration=0"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "closing stays ordinary in a home whose automation unlocks", setup: unlocksOnHall,
+			args: []string{"zha.permit", "--set", "duration=0"}, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
 		{name: "a script that unlocks makes the open typed", setup: func(f *fakeHA) {
 			f.script("door", step("lock.unlock", "lock.front"))
 		}, args: []string{"zha.permit", "--set", "duration=120"}, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
@@ -163,17 +163,62 @@ func TestZigbeeJoinTiers(t *testing.T) {
 		{name: "Zigbee2MQTT close with retain false", args: z2m(`{"time":0}`, "--set", "retain=false"), exit: 0, tier: "ordinary"},
 		{name: "an MQTT trigger on the bridge that unlocks makes the open typed", setup: mqttUnlocks("zigbee2mqtt/#"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
-		{name: "an MQTT trigger on discovery that unlocks makes the close typed", setup: mqttUnlocks("homeassistant/+/+/config"),
-			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on discovery that unlocks keeps the close ordinary", setup: mqttUnlocks("homeassistant/+/+/config"),
+			args: z2m(`{"time":0}`), exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
 		{name: "an MQTT trigger on a wildcard counts", setup: mqttUnlocks("+/bridge/event"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed"},
 		{name: "an MQTT trigger on any topic counts: the discovery prefix is configurable", setup: mqttUnlocks("garage/door/state"),
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "an automation on the bridge's permit-join switch that unlocks makes the close typed", setup: func(f *fakeHA) {
-			f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "off", nil)
+			f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "on", nil)
 			f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
 			unlocksOn("switch.zigbee2mqtt_bridge_permit_join")(f)
 		}, args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an automation on the permit-join countdown that unlocks makes the close typed", setup: func(f *fakeHA) {
+			f.ent("sensor.zigbee2mqtt_bridge_permit_join_timeout", "mqtt", "40", nil)
+			f.full = append(f.full, map[string]any{"entity_id": "sensor.zigbee2mqtt_bridge_permit_join_timeout", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_timeout_zigbee2mqtt"})
+			unlocksOn("sensor.zigbee2mqtt_bridge_permit_join_timeout")(f)
+		}, args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on the bridge's topics that unlocks makes the close typed", setup: mqttUnlocks("zigbee2mqtt/bridge/#"),
+			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on every topic that unlocks makes the close typed", setup: mqttUnlocks("#"),
+			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on a wildcard bridge topic that unlocks makes the close typed", setup: mqttUnlocks("+/bridge/info"),
+			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a templated MQTT trigger that unlocks makes the close typed", setup: mqttUnlocks("{{ states('input_text.topic') }}"),
+			args: z2m(`{"time":0}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on another device's topic that unlocks keeps the close ordinary", setup: mqttUnlocks("zigbee2mqtt/garage door"),
+			args: z2m(`{"time":0}`), exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+		{name: "an MQTT trigger on the bridge that only switches a light keeps the close ordinary", setup: func(f *fakeHA) {
+			f.ent("light.hall", "hue", "on", nil)
+			f.automation("bridge_light", "b1", map[string]any{
+				"triggers": []any{map[string]any{"trigger": "mqtt", "topic": "zigbee2mqtt/bridge/info"}},
+				"actions":  []any{step("light.turn_off", "light.hall")},
+			})
+		}, args: z2m(`{"time":0}`), exit: 0, tier: "ordinary"},
+		{name: "a Zigbee2MQTT close with an automation it can't read is typed", setup: func(f *fakeHA) {
+			joinUnlocks("device_registry_updated")(f)
+			f.fail["automation/config automation.join_unlock"] = true // the census reads what Home Assistant loaded
+		}, args: z2m(`{"time":0}`), exit: 3, tier: "typed"},
+		{name: "a Zigbee2MQTT close in a home of 150 automations stays ordinary", setup: func(f *fakeHA) {
+			unlocksOnHall(f)
+			f.ent("light.hall_2", "hue", "on", nil)
+			for i := range 150 {
+				f.automation(fmt.Sprintf("light_%03d", i), fmt.Sprintf("l%03d", i), map[string]any{
+					"triggers": []any{map[string]any{"trigger": "state", "entity_id": "light.hall_2"}},
+					"actions":  []any{step("light.turn_off", "light.hall_2")},
+				})
+			}
+		}, args: z2m(`{"time":0}`), exit: 0, tier: "ordinary"},
+		{name: "an automation on the bridge's permit-join switch that unlocks makes the open typed", setup: func(f *fakeHA) {
+			f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "off", nil)
+			f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
+			unlocksOn("switch.zigbee2mqtt_bridge_permit_join")(f)
+		}, args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a ZHA close stays ordinary when every automation is unreadable", setup: func(f *fakeHA) {
+			joinUnlocks("device_registry_updated")(f)
+			f.fail["/api/config/automation/config/j1"] = true
+		}, args: []string{"zha.permit", "--set", "duration=0"}, exit: 0, tier: "ordinary"},
 		{name: "an automation that unlocks makes a Zigbee2MQTT open typed, whatever its trigger", setup: unlocksOnHall,
 			args: z2m(`{"time":120}`), exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "a script that opens Zigbee2MQTT stays typed", setup: func(f *fakeHA) {
@@ -188,6 +233,170 @@ func TestZigbeeJoinTiers(t *testing.T) {
 			args: []string{"mqtt.publish", "--skill", "ha-nova:mqtt", "--set", "topic=z2m/bridge/request/permit_join", "--set", `payload={"time":120}`},
 			exit: 3, tier: "typed", reasons: []string{reasonOwnedTypedMember}},
 	})
+}
+
+// "Close it" while the window is open (a real home, 2026-12-03): a typed
+// close re-ran the whole-home check at apply, and the open window's own
+// bridge entities and a running automation drifted it (PLAN_DRIFT, nothing
+// sent). In a home whose automation unlocks on something a close doesn't
+// set off, the open asks; the close plans ordinary and its apply sends the
+// close once without an ask while those entities keep moving.
+func TestZigbeeCloseWhileOpenSendsAtOnce(t *testing.T) {
+	f := newFakeHA()
+	unlocksOnHall(f)
+	f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "on", nil)
+	f.ent("sensor.zigbee2mqtt_bridge_permit_join_timeout", "mqtt", "58", nil)
+	f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
+	f.full = append(f.full, map[string]any{"entity_id": "sensor.zigbee2mqtt_bridge_permit_join_timeout", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_timeout_zigbee2mqtt"})
+	g := &fakeGate{}
+	h := gatedHarness(t, f, g)
+	if open := h.plan(z2m(`{"time":120}`)...); open.Tier != "typed" {
+		t.Fatalf("open: tier %s reasons %s", open.Tier, reasonCodes(open))
+	}
+	plan := h.plan(z2m(`{"time":0}`)...)
+	if plan.Tier != "ordinary" || len(plan.Reasons) != 0 {
+		t.Fatalf("close: tier %s reasons %s", plan.Tier, reasonCodes(plan))
+	}
+	f.states["sensor.zigbee2mqtt_bridge_permit_join_timeout"]["state"] = "31"
+	f.states["automation.hall_unlock"]["attributes"].(map[string]any)["current"] = 1.0
+	f.states["automation.hall_unlock"]["last_changed"] = "2026-12-03T11:00:00+00:00"
+	exit, env := h.run(runApplyCommand, "--plan", plan.Plan.ID)
+	asks, _, sends := g.snapshot()
+	if exit != verbExitOK || env.Error != nil || len(asks) != 0 || len(sends) != 1 || !strings.Contains(sends[0].key, `{\"time\":0}`) {
+		t.Fatalf("exit %d %+v asks %v sends %+v", exit, env.Error, asks, sends)
+	}
+}
+
+// permitJoinSwitch: Zigbee2MQTT's permit-join switch as MQTT discovery
+// registers it, on while the network is open.
+func permitJoinSwitch(f *fakeHA) {
+	f.ent("switch.zigbee2mqtt_bridge_permit_join", "mqtt", "on", nil)
+	f.full = append(f.full, map[string]any{"entity_id": "switch.zigbee2mqtt_bridge_permit_join", "platform": "mqtt", "unique_id": "bridge_0x00124b0018e2d0f4_permit_join_zigbee2mqtt"})
+}
+
+// A close is typed only through what it sets off (decision A), and every
+// path to that is read or typed: state_changed triggers, running waits,
+// MQTT triggers as Home Assistant reads them, and runs that start before
+// sealing.
+func TestZigbeeCloseSetsOff(t *testing.T) {
+	stateEvent := func(entity string) func(*fakeHA) {
+		return func(f *fakeHA) {
+			permitJoinSwitch(f)
+			data := map[string]any{}
+			if entity != "" {
+				data["entity_id"] = entity
+			}
+			f.automation("event_unlock", "e1", map[string]any{
+				"triggers": []any{map[string]any{"trigger": "event", "event_type": "state_changed", "event_data": data}},
+				"actions":  []any{step("lock.unlock", "lock.front")},
+			})
+		}
+	}
+	runningScript := func(wait any) func(*fakeHA) {
+		return func(f *fakeHA) {
+			permitJoinSwitch(f)
+			f.script("door_after", wait, step("lock.unlock", "lock.front"))
+			f.states["script.door_after"]["state"] = "on"
+		}
+	}
+	mqttTrigger := func(trigger map[string]any) func(*fakeHA) {
+		return func(f *fakeHA) {
+			f.automation("mqtt_unlock", "m1", map[string]any{"triggers": []any{trigger}, "actions": []any{step("lock.unlock", "lock.front")}})
+		}
+	}
+	// beforeSealing: every state list after the census's own shows change.
+	beforeSealing := func(change func(*fakeHA)) func(*fakeHA) {
+		return func(f *fakeHA) {
+			reads := 0
+			f.extra = func(_ string, p map[string]any) (any, bool) {
+				if p["path"] == "/api/states" {
+					if reads++; reads > 1 {
+						change(f)
+					}
+				}
+				return nil, false
+			}
+		}
+	}
+	closing := z2m(`{"time":0}`)
+	runTierCases(t, []tierCase{
+		{name: "a state_changed trigger on the permit-join switch that unlocks makes the close typed", setup: stateEvent("switch.zigbee2mqtt_bridge_permit_join"),
+			args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a state_changed trigger on every entity that unlocks makes the close typed", setup: stateEvent(""),
+			args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a state_changed trigger on another entity that unlocks keeps the close ordinary", setup: stateEvent("light.hall"),
+			args: closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+		{name: "a running script that waits on the permit-join switch, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_template": "{{ is_state('switch.zigbee2mqtt_bridge_permit_join', 'off') }}"}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on state_changed events, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "event", "event_type": "state_changed"}}}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on the bridge's answer, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "mqtt", "topic": "zigbee2mqtt/bridge/response/permit_join"}}}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on the permit-join switch through a computed id, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_template": "{{ is_state('switch.' ~ 'zigbee2mqtt_bridge_permit_join', 'off') }}"}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a template trigger that unlocks makes the close typed", setup: func(f *fakeHA) {
+			permitJoinSwitch(f)
+			f.automation("computed_unlock", "c1", map[string]any{
+				"triggers": []any{map[string]any{"trigger": "template", "value_template": "{{ is_state('switch.' ~ 'zigbee2mqtt_bridge_permit_join', 'off') }}"}},
+				"actions":  []any{step("lock.unlock", "lock.front")},
+			})
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an event trigger on every event that unlocks makes the close typed", setup: func(f *fakeHA) {
+			permitJoinSwitch(f)
+			f.automation("any_event_unlock", "a1", map[string]any{
+				"triggers": []any{map[string]any{"trigger": "event", "event_type": "*"}},
+				"actions":  []any{step("lock.unlock", "lock.front")},
+			})
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on every event, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "event", "event_type": "*"}}}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on something else keeps the close ordinary",
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "state", "entity_id": "light.hall", "to": "on"}}}),
+			args:  closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+		{name: "a running script the census can't read makes the close typed", setup: func(f *fakeHA) {
+			f.ent("script.ghost", "script", "on", nil)
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonListener}},
+		{name: "a disabled MQTT trigger on the bridge keeps the close ordinary",
+			setup: mqttTrigger(map[string]any{"trigger": "mqtt", "topic": "zigbee2mqtt/bridge/info", "enabled": false}),
+			args:  closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+		{name: "an MQTT trigger with its topic under options on another device keeps the close ordinary",
+			setup: mqttTrigger(map[string]any{"trigger": "mqtt", "options": map[string]any{"topic": "zigbee2mqtt/garage door"}}),
+			args:  closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+		{name: "an MQTT trigger with a bridge topic under options makes the close typed",
+			setup: mqttTrigger(map[string]any{"trigger": "mqtt", "options": map[string]any{"topic": "zigbee2mqtt/bridge/info"}}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a script that starts before sealing makes the close typed", setup: func(f *fakeHA) {
+			f.script("later", step("light.turn_on", "light.hall"))
+			beforeSealing(func(f *fakeHA) {
+				f.states["script.later"]["state"] = "on"
+				f.states["script.later"]["last_changed"] = "2026-12-05T12:00:00+00:00"
+			})(f)
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonListener}},
+		{name: "a read automation that starts a run before sealing keeps the close ordinary", setup: func(f *fakeHA) {
+			unlocksOnHall(f)
+			beforeSealing(func(f *fakeHA) { f.states["automation.hall_unlock"]["attributes"].(map[string]any)["current"] = 1.0 })(f)
+		}, args: closing, exit: 0, tier: "ordinary", absent: []string{reasonListener}},
+		{name: "an automation reloaded before sealing makes the close typed", setup: func(f *fakeHA) {
+			unlocksOnHall(f)
+			beforeSealing(func(f *fakeHA) { f.states["automation.hall_unlock"]["last_changed"] = "2026-12-05T12:00:00+00:00" })(f)
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonListener}},
+	})
+}
+
+func TestTopicReachesBridge(t *testing.T) {
+	for filter, want := range map[string]bool{
+		"zigbee2mqtt/bridge/info": true, "zigbee2mqtt/bridge/#": true, "zigbee2mqtt/#": true, "#": true, "+/bridge/+": true, "+/+/response/permit_join": true,
+		"zigbee2mqtt/bridge": false, "zigbee2mqtt/kitchen": false, "homeassistant/+/+/config": false, "z2m/bridge/info": false, "zigbee2mqtt": false,
+	} {
+		if got := topicReachesBridge(filter); got != want {
+			t.Errorf("%q: %v, want %v", filter, got, want)
+		}
+	}
 }
 
 func TestZigbeeJoinShapeIsStrict(t *testing.T) {

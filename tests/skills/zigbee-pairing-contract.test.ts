@@ -34,7 +34,7 @@ describe("Zigbee pairing (pairing.md)", () => {
     expect(pairing).toContain("Show the CLI's `say` and follow its `next_step`");
     expect(pairing).toContain("The preview names the length, not a clock time");
     expect(pairing).toContain("A `GATE_DISAGREES` answer: nothing was sent; follow its `next_step` (usually the NOVA App's update: `ha-nova update`).");
-    expect(pairing).toContain("the person is asked, for opening and for closing, when the home has an enabled automation or a script that can unlock, open, or disarm something.");
+    expect(pairing).toContain("the person is asked when the home has an enabled automation or a script that can unlock, open, or disarm something.");
     expect(pairing).toContain("The window starts when the call succeeds: ZHA's answer, or for Zigbee2MQTT a fresh listen on `bridge/info` showing `permit_join: true`. Without that, say the network didn't confirm it is open and stop.");
   });
 
@@ -47,6 +47,8 @@ describe("Zigbee pairing (pairing.md)", () => {
 
   it("closes early and never retries an unknown outcome", () => {
     expect(pairing).toContain("As soon as the number of devices the user wanted has appeared, close");
+    expect(pairing).toContain("the same call without a router: it closes the whole network and usually runs at once, also while the window is open. If the CLI asks (something the closing sets off can unlock, open, or disarm, or it couldn't check), follow it.");
+    expect(pairing).not.toContain("for opening and for closing");
     expect(pairing).toContain("An open or close whose outcome is unknown is never retried or extended");
     expect(pairing).toContain("A publish the broker took is not the bridge's answer.");
   });

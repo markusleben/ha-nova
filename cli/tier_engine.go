@@ -125,6 +125,7 @@ type tierEngine struct {
 	bounds       []tierReason    // unresolved targets rated by every candidate instead (boundCandidates)
 	late         bool            // a step may run after the plan's own call: a delay, a wait, a reload, a for: trigger, a timer
 	joined       []string        // the join events joinListeners classified, rechecked before sealing
+	closing      bool            // closeListeners ran: its census is rechecked before sealing
 
 	stateList func() (map[string]json.RawMessage, error) // a config check's states, one read for all (useStateList); nil: one read each
 	warming   sync.WaitGroup                             // warm reads still running (tier_warm.go)

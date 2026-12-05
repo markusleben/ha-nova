@@ -28,6 +28,8 @@ type listenerTable struct {
 	counts map[string]int
 	hits   map[string][]listenerHit
 	waits  map[string]bool // event types a running automation or script may wait on; "" for a templated one
+	// unreadRun: a running script the census couldn't read (in waits as "")
+	unreadRun bool
 	// changed: every automation's and script's last_changed at the census;
 	// a Zigbee join classifies all of them (joinListeners, recheckJoin)
 	changed map[string]string
@@ -169,7 +171,7 @@ func (e *tierEngine) listenerTable() *listenerTable {
 		var notFound *verbFailure
 		switch {
 		case errors.As(row.err, &notFound) && domain == "script": // a running script it can't read may be waiting
-			table.waits[""] = true
+			table.waits[""], table.unreadRun = true, true
 			continue
 		case errors.As(row.err, &notFound) && row.configID == "":
 			e.gap(reasonYAMLNoID, row.entityID, viaListenerScan, "")
