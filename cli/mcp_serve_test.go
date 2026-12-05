@@ -268,7 +268,7 @@ func TestServeToolsMatchStdio(t *testing.T) {
 	for _, tool := range serveTools.(map[string]any)["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "ha_skill,ha_find,ha_get,ha_history,ha_map,ha_trace,ha_read,ha_plan,ha_call,ha_apply" {
+	if strings.Join(names, ",") != "ha_skill,ha_find,ha_get,ha_history,ha_map,ha_trace,ha_read,ha_plan,ha_call,ha_apply,ha_status" {
 		t.Fatalf("tools %v", names)
 	}
 	// Stateless eras: an unknown revision header is refused; a 2026-07-28

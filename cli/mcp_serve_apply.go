@@ -259,9 +259,9 @@ func (srv *mcpServer) awaitJob(key string, job *chatJob, id string) map[string]a
 			now, code, _ = b.policy(p.user, true, chatWait(srv.since))
 		}
 		if now == nil && code != http.StatusForbidden {
-			return chatStopped("ha_apply", &verbFailure{exit: verbExitRefused, code: "ACCESS_UNKNOWN",
+			return withUnclear(job.lang, chatStopped("ha_apply", &verbFailure{exit: verbExitRefused, code: "ACCESS_UNKNOWN",
 				message: "HA NOVA couldn't check this Home Assistant user's account just now, so it can't tell how the change ended yet",
-				next:    fmt.Sprintf("Call ha_apply with plan_id %s again right away, in this same answer. If it answers ACCESS_UNKNOWN again, tell the user HA NOVA can't tell yet how their change ended and that they can ask you again in a moment. Never promise to check on your own, and never say it failed or that nothing changed.", id)})
+				next:    fmt.Sprintf("Call ha_apply with plan_id %s again right away, in this same answer. If it answers ACCESS_UNKNOWN again, tell the user HA NOVA can't tell yet how their change ended and that they can ask you again in a moment. Never promise to check on your own, and never say it failed or that nothing changed.", id)}))
 		}
 		p = now
 	}
@@ -270,23 +270,25 @@ func (srv *mcpServer) awaitJob(key string, job *chatJob, id string) map[string]a
 		if now == nil || now.level == 0 {
 			code = "CHAT_APPS_REFUSED"
 		}
-		return chatStopped("ha_apply", &verbFailure{exit: verbExitRefused, code: code,
+		stopped := chatStopped("ha_apply", &verbFailure{exit: verbExitRefused, code: code,
 			message: "the owner changed this Home Assistant user's access to HA NOVA in chat apps while this change ran",
 			next:    "Tell the user: " + chatJobOffList + " Never call ha_apply for it again."})
+		return withUnclear(job.lang, stopped)
 	}
 	if done {
 		b.mu.Lock()
 		if b.jobs[key] == job {
 			delete(b.jobs, key)
+			b.kept = keepAttemptIn(b.kept, key, job)
 		}
 		b.mu.Unlock()
 		return maps.Clone(job.result)
 	}
 	if job.phone && !job.tapped.Load() {
-		return waitingForPhone(id, job.lang, job.tap.Load(), job.sent.Load())
+		return withWait(waitingForPhone(id, job.lang, job.tap.Load(), job.sent.Load()), job)
 	}
 	if job.outside.Load() && !job.tapped.Load() {
-		return waitingForRelay(id, job.lang, job.asking.Load() != 0 || job.sent.Load())
+		return withWait(waitingForRelay(id, job.lang, job.asking.Load() != 0 || job.sent.Load()), job)
 	}
 	return applying(id, job.lang, job.phone)
 }
@@ -319,6 +321,7 @@ func (srv *mcpServer) applyJob(job *chatJob, args map[string]json.RawMessage, ar
 				message: fmt.Sprintf("internal error while applying: %v", p),
 				next:    "Tell the user HA NOVA can't tell whether the change was made: they can check in Home Assistant. Never apply this plan again."})
 		}
+		job.result = withOutcome(job.result, job.lang, attempt{chat: true, container: job.askedOutside.Load(), tapped: job.tapped.Load()})
 		srv.chat.bridge.mu.Lock()
 		job.ended = time.Now()
 		srv.chat.bridge.mu.Unlock()
@@ -343,7 +346,7 @@ func applying(id, lang string, phone bool) map[string]any {
 		say, askAgain = confirmT(lang, "say.phone_finishing"), " and that they can ask you again for the result"
 	}
 	next := fmt.Sprintf("HA NOVA is still making this change; its outcome is not known yet. Don't end your answer here: call ha_apply again with plan_id %s and no confirm_code right away, in this same answer, as often as it answers applying (each call waits on the same run, and nothing is sent twice). You can't act once your answer ends, so never tell the user you will check back, keep watching, or report the result on your own. If you end your answer before the outcome, tell the user `say`%s. If the user writes meanwhile, call it again before you answer. Never plan it again, and never say it failed or that nothing changed.", id, askAgain)
-	envelope := map[string]any{"schema_version": 1, "verb": "apply", "status": "applying", "plan": map[string]any{"id": id}, "say": say, "next_step": next}
+	envelope := map[string]any{"schema_version": 1, "verb": "apply", "status": "applying", "plan": map[string]any{"id": id}, "lang": lang, "say": say, "next_step": next}
 	text, _ := json.Marshal(envelope)
 	return map[string]any{"content": []map[string]any{{"type": "text", "text": string(text)}}, "structuredContent": envelope, "isError": false}
 }
