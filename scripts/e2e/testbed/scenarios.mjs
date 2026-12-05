@@ -125,6 +125,22 @@ function context(row) {
         ids.forEach((id, i) => t.check(after[i] === before[i], `${id} changed: ${before[i].slice(0, 120)} -> ${after[i].slice(0, 120)}`));
       };
     },
+    // Hands every MQTT message on topic to on(payload), once Home Assistant
+    // confirmed the subscription, until the returned stop().
+    mqtt: async (topic, on) => {
+      let settle;
+      const subscribed = new Promise((resolve, reject) => (settle = (m) => (m.success ? resolve() : reject(new Error(`mqtt/subscribe ${topic}: ${m.error?.message}`)))));
+      const { socket, ready } = session((m) => (m.id === 1 && m.type === "result" ? settle(m) : m.type === "event" && on(m.event.payload)));
+      try {
+        await ready;
+        socket.send(JSON.stringify({ id: 1, type: "mqtt/subscribe", topic }));
+        await Promise.race([subscribed, sleep(10_000).then(() => { throw new Error(`mqtt/subscribe ${topic}: no answer in 10 s`); })]);
+      } catch (e) {
+        socket.close();
+        throw e;
+      }
+      return async () => { await sleep(1000); socket.close(); };
+    },
     // Records Home Assistant events of one type until the returned stop(), which returns them.
     watch: async (eventType) => {
       const events = [];
