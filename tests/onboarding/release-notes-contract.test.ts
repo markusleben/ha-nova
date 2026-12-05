@@ -39,7 +39,7 @@ describe("release notes contract", () => {
     expect(goreleaser).not.toContain("winget");
   });
 
-  it("keeps v0.39.0 release-facing wording aligned to the shipped stack", () => {
+  it("keeps v0.40.0 release-facing wording aligned to the shipped stack", () => {
     const relayVersion = /^version:\s*"([^"]+)"\s*$/m.exec(readFileSync("nova/config.yaml", "utf8"))?.[1] ?? "";
     // Any App version the notes name is the App in nova/config.yaml: the App promote PR's `npm run bump -- --relay` sets both.
     const notedApps = [...(stableNotes ?? "").matchAll(/NOVA (?:Relay |App to )(\d+\.\d+\.\d+)/g)];
@@ -47,25 +47,24 @@ describe("release notes contract", () => {
     for (const [, noted] of notedApps) {
       expect(noted, "notes name the shipped NOVA Relay version").toBe(relayVersion);
     }
-    // The App's safety check runs the bundled CLI (the Zigbee join tier, #1349, #1352), so the App update leads.
+    // The App's safety check runs the bundled CLI (the Zigbee close tier, #1361), so the App update leads.
     expect(stableNotes).toMatch(/^\*\*Update the NOVA App to \d+\.\d+\.\d+\.\*\* Much of this release runs in the App, so update it and HA NOVA on every computer together\./);
     expect(stableNotes).toContain("Settings > Apps > NOVA Relay > Update");
     expect(stableNotes).toContain("Then run `ha-nova update` on each computer.");
-    // No MCP tool text changed in 0.39, so ChatGPT needs no Refresh.
-    expect(stableNotes).not.toContain("chatgpt.com/plugins");
+    // 0.40 changes the server instructions (#1362), so the tools version changes and ChatGPT asks once for a Refresh.
+    expect(stableNotes).toContain("**Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh.");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Add Zigbee devices from chat\.\*\* With ZHA or Zigbee2MQTT/);
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*Close Zigbee pairing early without an extra OK\.\*\* Say "close it"/);
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
-    // 0.39: adopting a discovered device with its name, room, and ids offer (#1351).
-    expect(stableNotes).toContain("**A device Home Assistant discovered gets its name and room the same way.**");
-    // 0.39: an older App's gate previews a ZHA join this computer types, so it fails closed (TestZigbeeJoinOnAnOlderGateSendsNothing), and holds a Zigbee2MQTT join for a person.
-    expect(stableNotes).toContain("**Update the NOVA App with HA NOVA, or pairing may stay off.** With an older App, a ZHA pairing that should ask is refused and nothing is sent");
-    // 0.39: pairing is typed in a home with any automation or script that unlocks, opens, or disarms (decision A, TestZigbeeJoinTiers).
-    expect(stableNotes).toContain("**Pairing asks for your OK when your home has an enabled automation, or a script, that unlocks, opens, or disarms something.**");
-    // Fix: the saved-Link sentence only for the saved Link address (#1348, #1344).
-    expect(stableNotes).toContain("**`ha-nova chat-apps status` no longer calls Home Assistant's own address the saved Link address.**");
+    // 0.40: plan output keeps the deciding reasons plus a count per code (#1359).
+    expect(stableNotes).toContain("**Shorter previews.** A long list of reasons now shows at most 8, led by the ones that decided whether HA NOVA asks, plus a count per kind. `--all-reasons` shows every one.");
+    // 0.40: an older App may still rate the close typed and hold it for a person (428), which fails safe (#1361).
+    expect(stableNotes).toContain("**Update the NOVA App, or closing pairing may still ask for your OK.**");
+    // Fixes: dropped reads retry one at a time (#1360, #1358); ChatGPT's own refusal named honestly (#1362).
+    expect(stableNotes).toContain("**Dropped reads are retried one at a time.**");
+    expect(stableNotes).toContain("**When ChatGPT on a phone doesn't allow a step, the assistant says so.**");
     // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
     expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");
     expect(updateGuide).toContain("## Updating From an Older Version");
@@ -129,11 +128,13 @@ describe("release notes contract", () => {
     // claude.ai's connector list lives under Customize, not Settings.
     expect(readme).toContain("open Customize → Connectors → HA NOVA");
     expect(readme).not.toContain("Settings → Connectors");
-    expect(readme).toContain("ChatGPT (web, on a computer; on a phone it can only answer)");
+    // ChatGPT on a phone can make changes but may stop some itself, such as deletes (#1362).
+    expect(readme).toContain("ChatGPT (best on the web, on a computer; on a phone, ChatGPT may not allow some changes, such as deletes)");
+    expect(readme).not.toContain("can only answer");
     expect(readme).toContain('No form in Claude? In Claude, open Customize → Connectors, click +, then Add custom connector, and paste the address. On a Claude Team or Enterprise plan, the owner of your Claude plan adds it once for everyone, with "Add for my organization".');
     expect(readme).toContain("https://hanova.app/demo/");
     // Only Pro was tested for changes in ChatGPT; Plus stays unnamed.
-    expect(readme).toContain("ChatGPT needs a paid plan that lets you add your own plugins. We tested Pro. The free plan can't. On a phone, ChatGPT can only answer.");
+    expect(readme).toContain("ChatGPT needs a paid plan that lets you add your own plugins. We tested Pro. The free plan can't. On a phone, ChatGPT may not allow some changes, such as deletes.");
     expect(readme).not.toMatch(/\bPlus\b/);
     for (const doc of ["docs/reference/chat-apps.md", "docs/reference/hosted-demo.md"]) {
       expect(readFileSync(doc, "utf8")).not.toMatch(/\bPlus\b/);
