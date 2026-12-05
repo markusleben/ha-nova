@@ -49,11 +49,11 @@ func cardLabels(lang string) map[string]string {
 		"expired": confirmT(lang, "app.expired"), "ask_again": confirmT(lang, "app.ask_again"),
 		"msg_ask_again": confirmT(lang, "app.msg.ask_again", "goal", "{goal}"), "chat_note": confirmT(lang, "say.chat_note"),
 	}
-	for _, key := range []string{"app.valid", "say.code_lead_within"} {
-		entry := confirmCatalogs[lang][key] // {count} stays for the card, which picks the form
-		name := strings.TrimPrefix(strings.TrimPrefix(key, "app."), "say.")
-		labels[name+"_one"], labels[name+"_other"] = entry.pluralForm(1), entry.pluralForm(2)
+	plural := func(name, one, other string) { // the card picks the form; {count} stays for it
+		labels[name+"_one"], labels[name+"_other"] = strings.Replace(one, "1", "{count}", 1), strings.Replace(other, "2", "{count}", 1)
 	}
+	plural("valid", confirmT(lang, "app.valid", "count", 1), confirmT(lang, "app.valid", "count", 2))
+	plural("code_lead_within", confirmT(lang, "say.code_lead_within", "count", 1), confirmT(lang, "say.code_lead_within", "count", 2))
 	return labels
 }
 

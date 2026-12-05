@@ -33,7 +33,8 @@ func TestMCPAppCardFile(t *testing.T) {
 			t.Errorf("%s: %d labels", lang, len(labels[lang]))
 		}
 		for key, text := range labels[lang] {
-			if text == "" || key == "time_left" && !strings.Contains(text, "{time}") {
+			counts := strings.HasSuffix(key, "_one") || strings.HasSuffix(key, "_other") || key == "show_all"
+			if text == "" || key == "time_left" && !strings.Contains(text, "{time}") || counts != strings.Contains(text, "{count}") {
 				t.Errorf("%s %s: %q", lang, key, text)
 			}
 		}

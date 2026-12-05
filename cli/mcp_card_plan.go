@@ -18,8 +18,9 @@ const cardRowsMax = 13
 // cardPlanFields sets a call plan's reason, button, rows, and ready. ready
 // is the allowlist the card's button needs (spec: "an allowlist, not a
 // guess"): for now only a service call on the targets the plan froze that
-// asks for an OK in the chat. A typed plan, a plan whose targets resolved
-// to nothing, and every other kind get no button.
+// asks for an OK in the chat (natural: no code, phone, or window). A typed
+// plan, a plan whose targets resolved to nothing, and every other kind get
+// no button.
 func cardPlanFields(e *tierEngine, env *verbEnvelope, plan storedPlan) {
 	if frozeNothing(plan.Request, plan.Action) {
 		return
@@ -29,7 +30,7 @@ func cardPlanFields(e *tierEngine, env *verbEnvelope, plan storedPlan) {
 		env.Reason = reasons[0]
 	}
 	env.Button = sayGoal(e, env, plan, "").button(lang)
-	env.Ready = plan.Kind == "call" && plan.Tier == tierPreview.String() && plan.Confirm == "natural" && plan.Channel == ""
+	env.Ready = plan.Kind == "call" && plan.Tier == tierPreview.String() && plan.Confirm == "natural"
 	domain, _ := splitID(plan.Action.Service)
 	for _, d := range env.Deltas {
 		if len(env.Rows) == cardRowsMax {
