@@ -349,11 +349,14 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   // a change being applied is followed until it ends.
   function follow(end, first, again, gap, failed) {
     gap = gap || FOLLOW_GAP;
-    let askEnd = Number.isFinite(end) ? end : NaN, fails = 0, reads = 0, last = "";
+    let askEnd = Number.isFinite(end) ? end : NaN, fails = 0, reads = 0, tries = 0, last = "";
     const since = Date.now();
     const late = () => last !== "applying" && Number.isFinite(askEnd) && Date.now() > askEnd + LATE;
     const loop = () => {
-      if (last !== "applying" && Date.now() > (Number.isFinite(askEnd) ? askEnd : since) + GIVE_UP) return;
+      if (tries++ && last !== "applying" && Date.now() > (Number.isFinite(askEnd) ? askEnd : since) + GIVE_UP) { // the first read always goes out
+        if (shown.startsWith("loading")) lost();
+        return;
+      }
       const started = Date.now();
       const next = (gap) => later(loop, gap - (Date.now() - started));
       status().then((s) => {
