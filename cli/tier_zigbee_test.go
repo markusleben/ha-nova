@@ -335,8 +335,28 @@ func TestZigbeeCloseSetsOff(t *testing.T) {
 		{name: "a running script that waits on the bridge's answer, then unlocks, makes the close typed",
 			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "mqtt", "topic": "zigbee2mqtt/bridge/response/permit_join"}}}),
 			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on the permit-join switch through a computed id, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_template": "{{ is_state('switch.' ~ 'zigbee2mqtt_bridge_permit_join', 'off') }}"}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a template trigger that unlocks makes the close typed", setup: func(f *fakeHA) {
+			permitJoinSwitch(f)
+			f.automation("computed_unlock", "c1", map[string]any{
+				"triggers": []any{map[string]any{"trigger": "template", "value_template": "{{ is_state('switch.' ~ 'zigbee2mqtt_bridge_permit_join', 'off') }}"}},
+				"actions":  []any{step("lock.unlock", "lock.front")},
+			})
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "an event trigger on every event that unlocks makes the close typed", setup: func(f *fakeHA) {
+			permitJoinSwitch(f)
+			f.automation("any_event_unlock", "a1", map[string]any{
+				"triggers": []any{map[string]any{"trigger": "event", "event_type": "*"}},
+				"actions":  []any{step("lock.unlock", "lock.front")},
+			})
+		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits on every event, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "event", "event_type": "*"}}}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "a running script that waits on something else keeps the close ordinary",
-			setup: runningScript(map[string]any{"wait_template": "{{ is_state('light.hall', 'on') }}"}),
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "state", "entity_id": "light.hall", "to": "on"}}}),
 			args:  closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
 		{name: "a running script the census can't read makes the close typed", setup: func(f *fakeHA) {
 			f.ent("script.ghost", "script", "on", nil)

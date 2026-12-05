@@ -237,7 +237,10 @@ func (e *tierEngine) joinListeners(stack string) {
 // consumers (search/related), every state_changed event trigger that may
 // name them, and every read automation or running script that names them
 // or has an MQTT trigger (also in a wait) that can match a bridge topic are
-// classified as any call's consumers are; only a typed result counts
+// classified as any call's consumers are, and so is every read config with
+// an event trigger or wait on every event, a template trigger, or a
+// wait_template, since a computed entity id may name them; only a typed
+// result counts
 // (typedOnly), so a close asks only when one of them reaches an unlock, an
 // opening, or a disarm. A registry or census that can't be read, or a
 // running script it can't read, is typed, and the census is rechecked
@@ -276,6 +279,9 @@ func (e *tierEngine) closeListeners(stack string) {
 				e.consumer(hit.automation, "event:state_changed", "", 1, nil)
 			}
 		}
+		for _, hit := range table.hits["*"] { // every event, state_changed included
+			e.consumer(hit.automation, "event:*", "", 1, nil)
+		}
 		for _, id := range slices.Sorted(maps.Keys(table.changed)) {
 			cfg := e.configs[id]
 			if cfg == nil || !closeConsumer(cfg, permits) {
@@ -294,15 +300,40 @@ func (e *tierEngine) closeListeners(stack string) {
 
 // closeConsumer: a read automation or script that a Zigbee2MQTT close may
 // set off: it names one of the permit-join entities anywhere (a trigger, a
-// wait, a template), waits on state_changed events or on an event type it
-// can't read, or has an MQTT trigger, top-level or in a wait, that can match
-// a bridge topic.
+// wait, a template), waits on state_changed events, on every event, or on
+// an event type it can't read, has a template trigger or a wait_template
+// (a computed entity id may name them), or has an MQTT trigger, top-level
+// or in a wait, that can match a bridge topic.
 func closeConsumer(cfg map[string]any, permits []string) bool {
 	text, _ := json.Marshal(cfg)
 	waits := map[string]bool{}
 	collectWaits(cfg, waits)
 	return slices.ContainsFunc(permits, func(id string) bool { return strings.Contains(string(text), id) }) ||
-		waits["state_changed"] || waits[""] || mqttTriggerOnBridge(cfg)
+		waits["state_changed"] || waits["*"] || waits[""] || templateReaction(cfg) || mqttTriggerOnBridge(cfg)
+}
+
+// templateReaction: cfg's own triggers or a wait_for_trigger hold an enabled
+// template trigger, or a step anywhere waits on a wait_template.
+func templateReaction(cfg map[string]any) bool {
+	isTemplate := func(trigger map[string]any) bool { return firstPresent(trigger, "trigger", "platform") == "template" }
+	var waits func(node any) bool
+	waits = func(node any) bool {
+		switch n := node.(type) {
+		case []any:
+			return slices.ContainsFunc(n, waits)
+		case map[string]any:
+			if _, waiting := n["wait_template"]; waiting || slices.ContainsFunc(flattenTriggers(n["wait_for_trigger"]), isTemplate) {
+				return true
+			}
+			for _, v := range n {
+				if waits(v) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return slices.ContainsFunc(flattenTriggers(firstPresent(cfg, "triggers", "trigger")), isTemplate) || waits(cfg)
 }
 
 // mqttTriggerOnBridge: cfg's own triggers, or a wait_for_trigger anywhere
