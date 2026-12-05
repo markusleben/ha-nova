@@ -40,7 +40,7 @@ Every 10 to 15 seconds, the same read as the baseline; new ids are new devices. 
 
 ## 7. Close Early
 
-As soon as the number of devices the user wanted has appeared, close: `duration=0` (ZHA) or `{"time":0}` (Zigbee2MQTT), the same call without a router: it closes the whole network and runs at once, also while the window is open, unless an automation that the closing itself sets off can unlock, open, or disarm something (then the CLI asks). An open or close whose outcome is unknown is never retried or extended: read once and say "it closes on its own by 14:32 at the latest". A publish the broker took is not the bridge's answer.
+As soon as the number of devices the user wanted has appeared, close: `duration=0` (ZHA) or `{"time":0}` (Zigbee2MQTT), the same call without a router: it closes the whole network and usually runs at once, also while the window is open. If the CLI asks (something the closing sets off can unlock, open, or disarm, or it couldn't check), follow it. An open or close whose outcome is unknown is never retried or extended: read once and say "it closes on its own by 14:32 at the latest". A publish the broker took is not the bridge's answer.
 
 ## 8. Name and Room
 

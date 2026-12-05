@@ -47,7 +47,7 @@ describe("Zigbee pairing (pairing.md)", () => {
 
   it("closes early and never retries an unknown outcome", () => {
     expect(pairing).toContain("As soon as the number of devices the user wanted has appeared, close");
-    expect(pairing).toContain("the same call without a router: it closes the whole network and runs at once, also while the window is open, unless an automation that the closing itself sets off can unlock, open, or disarm something (then the CLI asks).");
+    expect(pairing).toContain("the same call without a router: it closes the whole network and usually runs at once, also while the window is open. If the CLI asks (something the closing sets off can unlock, open, or disarm, or it couldn't check), follow it.");
     expect(pairing).not.toContain("for opening and for closing");
     expect(pairing).toContain("An open or close whose outcome is unknown is never retried or extended");
     expect(pairing).toContain("A publish the broker took is not the bridge's answer.");

@@ -16,13 +16,22 @@ const permit = (time) => ({ kind: "call", service: "mqtt.publish", skill: "ha-no
 // answers each permit_join request as Zigbee2MQTT does, with a retained
 // bridge/info saying whether the network is open, and its permit-join switch
 // (MQTT discovery, with the id Zigbee2MQTT gives it) follows that state, so
-// a close is planned while the bridge's own entities show the open window.
-// It counts the requests it got; nothing else listens for them.
+// a close is planned while the bridge's own entities show the open window,
+// and it answers on bridge/response/permit_join. It counts the requests it
+// got; nothing else listens for them. A probe proves it hears the broker
+// before a zero count proves anything.
 async function bridge(t, cleanups) {
-  const publish = (topic, payload) => t.service("mqtt", "publish", { topic, payload, retain: true });
+  const publish = (topic, payload, retain = true) => t.service("mqtt", "publish", { topic, payload, retain });
   const info = (time) => publish("zigbee2mqtt/bridge/info", JSON.stringify({ permit_join: time > 0, ...(time > 0 ? { permit_join_end: Date.now() + time * 1000 } : {}) }));
-  const requests = [], failures = [];
-  cleanups.push(() => publish("zigbee2mqtt/bridge/info", ""), () => publish(DISCOVERY, ""));
+  const requests = [], failures = [], pending = new Set();
+  let probed = false;
+  const answer = (time) => {
+    const sent = Promise.all([info(time), publish("zigbee2mqtt/bridge/response/permit_join", JSON.stringify({ data: { time }, status: "ok" }), false)])
+      .catch((e) => failures.push(e.message))
+      .finally(() => pending.delete(sent));
+    pending.add(sent);
+  };
+  cleanups.push(() => publish("zigbee2mqtt/bridge/info", ""), () => publish(DISCOVERY, ""), () => Promise.all([...pending]));
   await publish(DISCOVERY, JSON.stringify({
     name: "Permit join", unique_id: "bridge_0x00bed0000000beef_permit_join_zigbee2mqtt", default_entity_id: SWITCH,
     state_topic: "zigbee2mqtt/bridge/info", value_template: "{{ value_json.permit_join | lower }}", state_on: "true", state_off: "false",
@@ -31,15 +40,18 @@ async function bridge(t, cleanups) {
   }));
   await info(0);
   const stop = await t.mqtt(PERMIT, (payload) => {
+    if (payload === "probe") return void (probed = true);
     try {
       const { time } = JSON.parse(payload);
       requests.push(time);
-      info(time).catch((e) => failures.push(e.message));
+      answer(time);
     } catch (e) {
       failures.push(`not JSON: ${String(payload).slice(0, 80)}`);
     }
   });
   cleanups.push(stop);
+  await publish(PERMIT, "probe", false);
+  await t.until(() => probed, "setup: the bridge stand-in never heard the broker");
   await t.until(async () => (await t.state(SWITCH).catch(() => null))?.state === "off", "the bridge's permit-join switch never appeared off");
   return {
     sent: (time) => requests.filter((r) => r === time).length,
@@ -48,13 +60,15 @@ async function bridge(t, cleanups) {
 }
 
 // Runs body with the stand-in, and undoes every setup step it reached.
+// A failed undo fails the scenario once every undo ran.
 async function withBridge(t, body) {
-  const cleanups = [];
+  const cleanups = [], failed = [];
   try {
     await body(await bridge(t, cleanups), cleanups);
   } finally {
-    for (const undo of cleanups.reverse()) await undo().catch(() => {});
+    for (const undo of cleanups.reverse()) await undo().catch((e) => failed.push(e.message));
   }
+  t.check(!failed.length, `cleanup: ${failed.join("; ")}`);
 }
 
 export default [
@@ -101,7 +115,7 @@ export default [
           triggers: [{ trigger: "mqtt", topic: "zigbee2mqtt/bridge/response/permit_join" }],
           actions: [{ action: "lock.unlock", target: { entity_id: "lock.entrance_door" } }],
         });
-        await t.until(async () => (await t.state(`automation.${id}`).catch(() => null))?.state === "on", "setup: the automation never loaded");
+        await t.until(async () => (await t.ha("GET", "/api/states")).some((s) => s.attributes?.id === id && s.state === "on"), "setup: the automation never loaded"); // its entity id comes from the alias
         await t.change(permit(0), { tier: "typed", reasons: ["ACCESS_LOCK"], answer: "no" });
         await t.sleep(1000);
         t.check(b.sent(0) === 0, "the close request went out after Cancel");
