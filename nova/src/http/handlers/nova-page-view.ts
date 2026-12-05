@@ -238,7 +238,7 @@ ${settings}`;
   } else {
     body = `${c.unfinished ? `<p class="error">Chat apps are not fully off: parts are still in Home Assistant.</p>${button("chat_apps_off", "Finish turning off", "", "secondary")}` : ""}
 <p>Use HA NOVA in Claude, also in its phone app, and in ChatGPT on a computer. Once they're on, you pick who else in your home may use them.</p>
-<details><summary>What you need</summary><p>Home Assistant Link or your own HTTPS address with a valid certificate. ChatGPT needs a paid plan that lets you add your own plugins (we tested Pro); on a phone, it can only answer.</p></details>
+<details><summary>What you need</summary><p>Home Assistant Link or your own HTTPS address with a valid certificate. ChatGPT needs a paid plan that lets you add your own plugins (we tested Pro); on a phone, it may not allow some changes, such as deletes.</p></details>
 <p class="muted meta">Home Assistant restarts once if needed, always the first time (usually under a minute, longer on small devices).</p><div class="actions">${button("chat_apps_on", "Turn on chat apps")}</div>`;
   }
   return `<section><h2>Chat apps</h2>${body}</section>

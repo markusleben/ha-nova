@@ -5,7 +5,8 @@
 // Canonical wording (one way, everywhere):
 // - ChatGPT: works on the web, on a computer; needs a paid plan that lets you
 //   add your own plugins; we tested Pro; the free plan can't; on a phone it
-//   can only answer. ChatGPT says "plugin", Claude says "connector".
+//   may not allow some changes, such as deletes. ChatGPT says "plugin",
+//   Claude says "connector".
 // - Claude: on the web, on a computer, and in its phone app. Its connectors
 //   are under Customize → Connectors. Team/Enterprise: the owner of your
 //   Claude plan adds it once for everyone ("Add for my organization").
