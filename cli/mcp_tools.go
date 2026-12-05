@@ -108,6 +108,7 @@ var mcpTools = []mcpTool{mcpSkillTool,
 		schema: object([]string{"plan_id"}, map[string]any{"plan_id": prop("string", "the plan_id from the preview (p_ + 12 hex)"),
 			"confirm_code": prop("string", "the four-digit one-time code exactly as the user typed it in chat (ignored where a window, phone, or form asks)"), "no_snapshot": prop("boolean", "deletes only, after a failed snapshot and the user's choice")}),
 		argv: applyArgv, run: applyVerb},
+	mcpStatusTool,
 }
 
 func merged(a, b map[string]any) map[string]any {
@@ -143,7 +144,7 @@ var mcpVerbLock = newVerbLock()
 // mcpLocklessTools read without mcpVerbLock (runRead), also while a change
 // runs: each carries its own call and sets no process-wide state. A list,
 // not readOnly: only tools checked for that belong here.
-var mcpLocklessTools = map[string]bool{"ha_find": true, "ha_get": true, "ha_history": true, "ha_map": true, "ha_trace": true, "ha_read": true}
+var mcpLocklessTools = map[string]bool{"ha_find": true, "ha_get": true, "ha_history": true, "ha_map": true, "ha_trace": true, "ha_read": true, "ha_status": true}
 
 func (srv *mcpServer) callTool(req rpcRequest) (map[string]any, *rpcError) {
 	var params struct {
@@ -177,6 +178,9 @@ func (srv *mcpServer) callTool(req rpcRequest) (map[string]any, *rpcError) {
 		}
 		if tool.name == mcpSkillTool.name { // offline: no verb, no lock
 			return srv.callSkill(params.Arguments), nil
+		}
+		if tool.name == mcpStatusTool.name { // no verb, no lock: the jobs only
+			return srv.callStatus(params.Arguments), nil
 		}
 		answered := ""
 		if tool.name == "ha_apply" && req.forms { // only the human's answer in a form confirms here

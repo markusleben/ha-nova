@@ -15,7 +15,7 @@ import (
 // anthropics/claude-ai-mcp#1032); titles and annotations do not count.
 // Changing any of these resets that choice for every chat-app user: change
 // them only on purpose, then update the hash and say so in the PR.
-const mcpToolTextHash = "9e5a0f363656cdc21e6d0545fdba8b191103ca8013e90ca09ff026a2c6cb4fb7"
+const mcpToolTextHash = "fb82b63eee1104373563b0f1bb6cb22cfed8ef2168001a2f2e487d6767aa491b"
 
 func TestMCPToolTextStable(t *testing.T) {
 	t.Setenv("HA_NOVA_DEV_ROOT", "..") // the repo's skills: ha_skill's description lists their ids
@@ -42,7 +42,7 @@ func TestMCPToolTextStable(t *testing.T) {
 func TestMCPToolTitlesPlainAndAnnotated(t *testing.T) {
 	want := map[string]string{"ha_skill": "Load instructions", "ha_find": "Find devices", "ha_get": "Read a device", "ha_history": "Read history",
 		"ha_map": "Map the home", "ha_trace": "Read automation runs", "ha_read": "Advanced read", "ha_plan": "Plan a change",
-		"ha_call": "Control a device", "ha_apply": "Run a confirmed change"}
+		"ha_call": "Control a device", "ha_apply": "Run a confirmed change", "ha_status": "Check a change"}
 	for _, tool := range mcpToolList(runtimePaths{}) {
 		name := tool["name"].(string)
 		a := tool["annotations"].(map[string]any)

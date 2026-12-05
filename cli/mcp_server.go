@@ -125,19 +125,20 @@ type rpcRequest struct {
 type mcpServer struct {
 	paths       runtimePaths
 	out         io.Writer
-	legacy      string              // negotiated legacy revision once initialize ran ("" = none)
-	legacyForms bool                // initialize declared form elicitation
-	noForms     bool                // mcp --no-forms
-	pin         string              // mcp --server: every tool call runs against this profile
-	told        map[string]bool     // notice kind+server already hinted in next_step
-	lines       <-chan []byte       // client messages, one per line
-	queued      [][]byte            // messages that arrived while a form was open (legacy era)
-	formSeq     int                 // ids of this server's elicitation/create requests
-	chat        *chatPolicy         // ha-nova serve: the chat app's HA user and the owner's switches (nil: stdio)
-	jobs        map[string]*chatJob // ha-nova mcp: apply jobs by plan id (mcp_stdio_apply.go)
-	since       time.Time           // when the request came in: serve's waits for mcpVerbLock (lockChat) and stdio's apply wait count from it
-	toolsHint   string              // ha-nova serve: the refresh hint this request may carry (mcp_serve_tools.go)
-	toolsHinted bool                // a tool result carried it
+	legacy      string                 // negotiated legacy revision once initialize ran ("" = none)
+	legacyForms bool                   // initialize declared form elicitation
+	noForms     bool                   // mcp --no-forms
+	pin         string                 // mcp --server: every tool call runs against this profile
+	told        map[string]bool        // notice kind+server already hinted in next_step
+	lines       <-chan []byte          // client messages, one per line
+	queued      [][]byte               // messages that arrived while a form was open (legacy era)
+	formSeq     int                    // ids of this server's elicitation/create requests
+	chat        *chatPolicy            // ha-nova serve: the chat app's HA user and the owner's switches (nil: stdio)
+	jobs        map[string]*chatJob    // ha-nova mcp: apply jobs by plan id (mcp_stdio_apply.go)
+	kept        map[string]keptAttempt // ha-nova mcp: each plan's last finished attempt, after ha_apply handed it out (ha_status)
+	since       time.Time              // when the request came in: serve's waits for mcpVerbLock (lockChat) and stdio's apply wait count from it
+	toolsHint   string                 // ha-nova serve: the refresh hint this request may carry (mcp_serve_tools.go)
+	toolsHinted bool                   // a tool result carried it
 }
 
 func runMCPCommand(paths runtimePaths, args []string) int {
@@ -306,6 +307,14 @@ func (srv *mcpServer) route(req rpcRequest) (map[string]any, *rpcError) {
 		return map[string]any{"tools": mcpToolList(srv.paths)}, nil
 	case "tools/call":
 		result, rpcErr := srv.callTool(req)
+		if result != nil {
+			var params struct {
+				Name      string                     `json:"name"`
+				Arguments map[string]json.RawMessage `json:"arguments"`
+			}
+			_ = json.Unmarshal(req.Params, &params)
+			result = srv.cardFields(params.Name, params.Arguments, result)
+		}
 		srv.addToolsHint(result)
 		return result, rpcErr
 	case "prompts/list":

@@ -18,6 +18,7 @@ func confirmationSay(e *tierEngine, env *verbEnvelope, plan storedPlan, subject 
 		// apply refuses such a plan (UNRESOLVED_TARGET): never ask for it.
 		return confirmT(lang, "say.nothing_found")
 	}
+	env.Lang, env.Goal = lang, sayGoal(e, env, plan, subject).text(lang)
 	about, rest := sayBody(e, env, plan, subject)
 	parts := []string{about + map[bool]string{false: " ", true: "\n"}[strings.Contains(about, "\n")] + rest}
 	if plan.Kind == "delete" {

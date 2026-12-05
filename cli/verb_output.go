@@ -33,6 +33,10 @@ type verbEnvelope struct {
 	// Say: the plain text for the user (CLI-built, one shape: say_lines.go):
 	// a plan's confirmation, or an apply's or call's result line.
 	Say string `json:"say,omitempty"`
+	// Lang and Goal: a plan's language and its change in a few words (the
+	// phone question's goal), for a card next to the chat (mcp_card_fields.go).
+	Lang string `json:"lang,omitempty"`
+	Goal string `json:"goal,omitempty"`
 	// NextStep: the agent's next step (a preview plan: wait for the user's
 	// reply; a window plan: apply without a code; its fallback: a new code plan).
 	NextStep     string         `json:"next_step,omitempty"`
