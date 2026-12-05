@@ -87,9 +87,9 @@ func TestMCPAnswerRulesUpFront(t *testing.T) {
 // (ChatGPT reads them; claude.ai drops them), not in a tool description,
 // which would reset claude.ai's Always allow (TestMCPToolTextStable).
 func TestMCPInstructionsChatGPTPhoneHint(t *testing.T) {
-	for _, part := range []string{"never call again. If ChatGPT itself stops ha_call or ha_apply before HA NOVA\nanswers, and the user did not say no: read with ha_get when there is a\ndevice to read; if nothing changed, or there is nothing to read, say\n",
-		"plainly that ChatGPT didn't allow this change here, so nothing changed.\nDon't retry it or make it another way yourself.",
-		"https://my.home-assistant.io/redirect/automations/?search=", "redirect/scripts/", "Never blame a security check"} {
+	for _, part := range []string{"never call again. If ChatGPT itself stops ha_call or ha_apply before HA NOVA\nanswers, and the user did not say no or decline ChatGPT's own approval: read\nwith ha_get when there is something to read, and say plainly that ChatGPT\ndidn't allow this step here.",
+		"Say nothing changed only when the read shows\nit; if HA NOVA was already waiting for their phone, a tap there still\ncounts. Don't retry it or make the change another way yourself.",
+		"list link\nhttps://my.home-assistant.io/redirect/automations/?search=<exact name, URL-encoded>\n", "redirect/scripts/", "find it by name and delete it; HA NOVA then keeps no copy to restore", "Never blame a security check"} {
 		if !strings.Contains(mcpInstructions, part) {
 			t.Fatalf("instructions miss %q", part)
 		}
