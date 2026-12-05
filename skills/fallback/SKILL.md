@@ -85,14 +85,14 @@ For every Relay-Ready call in this skill:
 | HACS (registration, download, version switching, uninstall, migration) | Covered | hacs |
 | Marketplace (built-in HACS, Home Assistant 2026.11+): inventory; installs, updates, and removals as Home Assistant steps | Covered read-only | hacs |
 | Zigbee pairing: open, close, status, remove | Covered | integration-setup |
-| Z-Wave / Matter pairing; radio network config | External | -- (see below; codes: `ha-nova:integration-setup`) |
+| Matter by code, Z-Wave SmartStart | Covered | integration-setup |
 | Zigbee / Z-Wave network status (read-only device list / network reads) | Relay-Ready | this skill; Z2M bridge topics: `mqtt` |
 | Alarm / lock code management (lock user codes, alarm PINs) | External | -- (Home Assistant UI; codes never enter chat) |
 | Integration entry lifecycle (remove, reload, subentry add/reconfigure/rename/delete) | Covered | integration-setup |
 | Integration entry options / reconfigure (standard config-entry flows) | Covered | integration-setup |
 | Integration entry enable/disable, rename, system options, ignoring a discovery | Covered | integration-setup |
 | Matter / Thread status (border router, datasets, node diagnostics) | Relay-Ready | this skill |
-| Matter / Thread commissioning | External | -- (the Home Assistant phone app, see below) |
+| Matter / Thread commissioning, other Z-Wave pairing, radio network config | External | -- (see below) |
 | Assist custom sentences / intent scripts | Covered | assist (owning workflow; file mechanics stay in `../fallback/relay-ready.md`) |
 | Creating a calendar (the `local_calendar` integration) | Covered | integration-setup |
 | Device category assignment | Not a Home Assistant surface | -- (devices carry no category; entity categories are `organize`) |

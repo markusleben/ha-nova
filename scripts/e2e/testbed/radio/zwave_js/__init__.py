@@ -7,7 +7,10 @@ DSK."""
 
 import asyncio
 
-import voluptuous as vol
+try:  # Home Assistant's own schema library since 2026.11
+    import probatio as vol
+except ImportError:
+    import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
@@ -34,7 +37,7 @@ async def provision(hass, connection, msg):
     if entry is None or entry.domain != DOMAIN:
         connection.send_error(msg["id"], "not_found", "Config entry not found")
         return
-    if not isinstance(info.get("dsk"), str) or info.get("version") != 1:
+    if not smart_start(info):
         connection.send_error(msg["id"], "invalid_format", "not SmartStart provisioning information")
         return
     hass.async_create_task(join(hass, entry, "Z-Wave sensor", 3))
@@ -42,6 +45,23 @@ async def provision(hass, connection, msg):
 
 
 COMMAND = provision
+
+# What Home Assistant's QR_PROVISIONING_INFORMATION_SCHEMA requires
+# (homeassistant/components/zwave_js/api.py), checked by hand so the bed
+# needs no zwave-js-server library.
+NUMBERS = ("genericDeviceClass", "specificDeviceClass", "installerIconType", "manufacturerId", "productType", "productId")
+
+
+def smart_start(info: dict) -> bool:
+    classes = info.get("securityClasses")
+    return (
+        info.get("version") == 1
+        and isinstance(info.get("dsk"), str)
+        and isinstance(info.get("applicationVersion"), str)
+        and isinstance(classes, list)
+        and all(c in (0, 1, 2, 7) for c in classes)
+        and all(isinstance(info.get(key), int) and not isinstance(info.get(key), bool) for key in NUMBERS)
+    )
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
