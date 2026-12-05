@@ -83,12 +83,13 @@ func (b *chatBridge) userDir(key string) (string, error) {
 	return dir, nil
 }
 
-// toolsHintFor: the hint for one request of the user whose folder is dir,
-// "" for none. A folder with another version, or none (an older App made
-// it), is due the hint, which one request at a time carries.
-func (b *chatBridge) toolsHintFor(dir string) string {
+// toolsHintFor: the hint for one request (method, rpcLabel) of the user
+// whose folder is dir, "" for none. A folder with another version, or none
+// (an older App made it), is due the hint, which one request at a time
+// carries; never ha_status, which a card calls.
+func (b *chatBridge) toolsHintFor(dir, method string) string {
 	raw, _ := os.ReadFile(filepath.Join(dir, toolsUserFile))
-	if b.pin == demoProfileName || strings.TrimSpace(string(raw)) == b.tools.Version {
+	if b.pin == demoProfileName || method == "tools/call:"+mcpStatusTool.name || strings.TrimSpace(string(raw)) == b.tools.Version {
 		return ""
 	}
 	b.mu.Lock()

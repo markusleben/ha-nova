@@ -83,7 +83,8 @@ func (srv *mcpServer) stdioApply(args map[string]json.RawMessage, argv []string,
 		srv.jobs = map[string]*chatJob{}
 	}
 	srv.jobs[id] = job
-	mcpVerbLock.Lock() // free: no job runs, and the loop holds it only inside a call
+	delete(srv.kept, id) // a new attempt: ha_status follows it, not the last one
+	mcpVerbLock.Lock()   // free: no job runs, and the loop holds it only inside a call
 	go func() {
 		gateApproval = &job.asking // one job at a time: every other change answers BUSY
 		defer func() {
@@ -91,6 +92,7 @@ func (srv *mcpServer) stdioApply(args map[string]json.RawMessage, argv []string,
 			if p := recover(); p != nil { // after runLocked, which has unlocked
 				job.result = chatStopped("ha_apply", applyCrashed(fmt.Sprint("internal error: ", p)))
 			}
+			job.result = withOutcome(job.result, job.lang, attempt{})
 			job.ended = time.Now()
 			close(job.done)
 		}()
@@ -119,6 +121,7 @@ func (srv *mcpServer) stdioAwait(id string, job *chatJob) map[string]any {
 		}
 	}
 	delete(srv.jobs, id)
+	srv.kept = keepAttemptIn(srv.kept, id, job)
 	return maps.Clone(job.result)
 }
 

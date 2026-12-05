@@ -270,23 +270,27 @@ func (srv *mcpServer) awaitJob(key string, job *chatJob, id string) map[string]a
 		if now == nil || now.level == 0 {
 			code = "CHAT_APPS_REFUSED"
 		}
-		return chatStopped("ha_apply", &verbFailure{exit: verbExitRefused, code: code,
+		stopped := chatStopped("ha_apply", &verbFailure{exit: verbExitRefused, code: code,
 			message: "the owner changed this Home Assistant user's access to HA NOVA in chat apps while this change ran",
 			next:    "Tell the user: " + chatJobOffList + " Never call ha_apply for it again."})
+		return withEnvelope(stopped, func(env map[string]any) { // it may have run
+			env["outcome"] = map[string]any{"kind": "unclear", "title": confirmT(job.lang, "outcome.unclear"), "line": confirmT(job.lang, "outcome.line.unclear")}
+		})
 	}
 	if done {
 		b.mu.Lock()
 		if b.jobs[key] == job {
 			delete(b.jobs, key)
+			b.kept = keepAttemptIn(b.kept, key, job)
 		}
 		b.mu.Unlock()
 		return maps.Clone(job.result)
 	}
 	if job.phone && !job.tapped.Load() {
-		return waitingForPhone(id, job.lang, job.tap.Load(), job.sent.Load())
+		return withWait(waitingForPhone(id, job.lang, job.tap.Load(), job.sent.Load()), job)
 	}
 	if job.outside.Load() && !job.tapped.Load() {
-		return waitingForRelay(id, job.lang, job.asking.Load() != 0 || job.sent.Load())
+		return withWait(waitingForRelay(id, job.lang, job.asking.Load() != 0 || job.sent.Load()), job)
 	}
 	return applying(id, job.lang, job.phone)
 }
@@ -319,6 +323,7 @@ func (srv *mcpServer) applyJob(job *chatJob, args map[string]json.RawMessage, ar
 				message: fmt.Sprintf("internal error while applying: %v", p),
 				next:    "Tell the user HA NOVA can't tell whether the change was made: they can check in Home Assistant. Never apply this plan again."})
 		}
+		job.result = withOutcome(job.result, job.lang, attempt{container: job.askedOutside.Load(), tapped: job.tapped.Load()})
 		srv.chat.bridge.mu.Lock()
 		job.ended = time.Now()
 		srv.chat.bridge.mu.Unlock()
