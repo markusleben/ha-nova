@@ -35,6 +35,7 @@ func TestCardPlanFields(t *testing.T) {
 
 	f = newFakeHA()
 	f.script("dim", step("light.turn_on", "light.hall"))
+	withReloads(f)
 	if exit, env, _, _ := runPlanForTest(t, f, "script.reload"); exit != verbExitConfirmation || env.Tier != "preview" || env.Ready {
 		t.Fatalf("targetless preview: exit %d tier %s ready %v", exit, env.Tier, env.Ready)
 	}
