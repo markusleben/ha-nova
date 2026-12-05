@@ -6,7 +6,10 @@ or keeps the code."""
 
 import asyncio
 
-import voluptuous as vol
+try:  # Home Assistant's own schema library since 2026.11
+    import probatio as vol
+except ImportError:
+    import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry
