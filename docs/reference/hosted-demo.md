@@ -209,7 +209,8 @@ plan that lets you add your own plugins. We tested Pro (maintainer test,
 2026-10-22). The free plan can't. On the web, on a computer, it
 works with the same address pasted as a custom MCP server with OAuth; its
 first sign-in often fails with "OAuth callback data missing", and Connect
-again works. On a phone, ChatGPT can only answer.
+again works. On a phone, ChatGPT may not allow some changes, such as
+deletes (`docs/reference/chat-apps.md`, Good to know).
 
 - Path: claude.ai's servers → Caddy → Home Assistant's own OAuth and the
   `ha_nova` integration (`nova/integration`, the only `custom_components`,

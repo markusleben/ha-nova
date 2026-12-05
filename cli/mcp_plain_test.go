@@ -80,16 +80,22 @@ func TestMCPAnswerRulesUpFront(t *testing.T) {
 	}
 }
 
-// ChatGPT's phone app blocks writes of added plugins before they reach HA
-// NOVA, so no result can explain it. The hint lives in the instructions
+// ChatGPT decides itself which changes it allows, per surface: its phone
+// app may stop one (a delete) before it reaches HA NOVA, so no result can
+// explain it. The hint names what ChatGPT didn't allow here and the next
+// step, never a platform rule. The hint lives in the instructions
 // (ChatGPT reads them; claude.ai drops them), not in a tool description,
 // which would reset claude.ai's Always allow (TestMCPToolTextStable).
 func TestMCPInstructionsChatGPTPhoneHint(t *testing.T) {
-	for _, part := range []string{"never call again. If ChatGPT itself stops ha_call or ha_apply before HA NOVA\nanswers, and the user did not say no: read with ha_get when there is a\ndevice to read; if nothing changed, or there is nothing to read, say\nplainly:",
-		"ChatGPT on a phone (app or phone browser) can't make changes\nthrough plugins you add yourself; use chatgpt.com on a computer, or the\nClaude app on the phone. Questions still work on the phone.", "Never blame a security check"} {
+	for _, part := range []string{"never call again. If ChatGPT itself stops ha_call or ha_apply before HA NOVA\nanswers, and the user did not say no: read with ha_get when there is a\ndevice to read; if nothing changed, or there is nothing to read, say\n",
+		"plainly that ChatGPT didn't allow this change here, so nothing changed.\nDon't retry it or make it another way yourself.",
+		"https://my.home-assistant.io/redirect/automations/?search=", "redirect/scripts/", "Never blame a security check"} {
 		if !strings.Contains(mcpInstructions, part) {
 			t.Fatalf("instructions miss %q", part)
 		}
+	}
+	if strings.Contains(mcpInstructions, "can't make changes") {
+		t.Fatal("instructions must not state a platform rule for ChatGPT on a phone")
 	}
 }
 

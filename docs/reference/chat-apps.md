@@ -1,6 +1,6 @@
 # Use HA NOVA in Claude and ChatGPT
 
-With chat apps on, you can ask about your home and change it from Claude (also on your phone) or ChatGPT on the web, on a computer. On a phone, ChatGPT can only answer. No computer has to run HA NOVA. They reach your home through Home Assistant Link or your Home Assistant's own public HTTPS address, and the same rules decide what needs your OK as with HA NOVA on a computer (see below).
+With chat apps on, you can ask about your home and change it from Claude (also on your phone) or ChatGPT (best on the web, on a computer: on a phone, ChatGPT may not allow some changes, such as deletes; see [Good to know](#good-to-know)). No computer has to run HA NOVA. They reach your home through Home Assistant Link or your Home Assistant's own public HTTPS address, and the same rules decide what needs your OK as with HA NOVA on a computer (see below).
 
 ## What you need
 
@@ -118,7 +118,7 @@ To stay on the older App: removing the NOVA App clears them too, but then every 
 
 ## Good to know
 
-- ChatGPT on a phone (its app or a phone browser) can answer questions, but it can't make changes through plugins you add yourself. For changes, use chatgpt.com on a computer, or the Claude app on your phone.
+- ChatGPT decides itself which changes it allows. On a phone (its app or a phone browser), it may stop some, such as deleting an automation, before they reach HA NOVA. Then nothing changes, and the assistant says that ChatGPT didn't allow it there. Make that change on chatgpt.com on a computer, in the Claude app, or in Home Assistant itself; for a delete, the assistant gives you a link that finds the automation or script in Home Assistant, where you delete it.
 - A code in the chat protects less than your phone (see above).
 - Access belongs to your Home Assistant account, not to a device: anyone who can use your Claude or ChatGPT account can reach your home through it. Remove the token in Home Assistant (above) if you lose control of that account.
 - At Manage everything, helpers, scenes, dashboards, room and name changes, setting up integrations, and file edits work in the chat, with the same preview and confirmation as on a computer. Only setting up HA NOVA itself (pairing a computer, updates, turning chat apps on or off) happens outside the chat. A setup or repair step that needs a password, PIN, or key also finishes in Home Assistant (Settings → Devices & services, or Settings → System → Repairs), and so does an App setting that needs one (the App's Configuration tab): HA NOVA refuses one it can recognize.
