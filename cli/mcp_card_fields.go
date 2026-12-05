@@ -5,6 +5,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,7 +17,7 @@ import (
 // them back, and no check depends on them.
 
 // attempt: what an apply job knows about its ask, for the outcome's line.
-type attempt struct{ phone, container, tapped bool }
+type attempt struct{ chat, phone, container, tapped bool }
 
 // cardOutcome: how a finished ha_apply attempt ended, in lang: kind, title,
 // and line (the spec's outcome mapping). nil while it isn't finished, and
@@ -25,13 +26,17 @@ func cardOutcome(env map[string]any, isError bool, lang string, a attempt) map[s
 	status, _ := env["status"].(string)
 	errInfo, _ := env["error"].(map[string]any)
 	code, _ := errInfo["code"].(string)
+	message, _ := errInfo["message"].(string)
 	o := func(kind, title, line string) map[string]any {
 		return map[string]any{"kind": kind, "title": title, "line": line}
 	}
 	switch {
 	case slices.Contains([]string{"waiting_for_phone", "waiting_for_approval", "applying", "needs_confirmation", "drift"}, status):
 		return nil
-	case env["outcome_unknown"] == true || slices.Contains([]string{"OUTCOME_UNKNOWN", "PLAN_CLAIMED", "PLAN_NOT_FOUND", "ACCESS_UNKNOWN"}, code):
+	case isError && batchVerified(env) > 0: // a batch that stopped part way: its line says which went through
+		say, _ := env["say"].(string)
+		return o("partly", confirmT(lang, "batch.phone.partly_title"), say)
+	case env["outcome_unknown"] == true || slices.Contains([]string{"OUTCOME_UNKNOWN", "PLAN_CLAIMED", "PLAN_NOT_FOUND"}, code):
 		return o("unclear", confirmT(lang, "outcome.unclear"), confirmT(lang, "outcome.line.unclear"))
 	case !isError && status == "verified":
 		return o("done", confirmT(lang, "outcome.done"), confirmT(lang, "outcome.line.done"))
@@ -39,9 +44,6 @@ func cardOutcome(env map[string]any, isError bool, lang string, a attempt) map[s
 		return o("already_done", confirmT(lang, "outcome.already_done"), confirmT(lang, "outcome.line.already_done"))
 	case !isError:
 		return o("sent", confirmT(lang, "outcome.sent"), confirmT(lang, "outcome.line.sent"))
-	case status == "unverified" && batchVerified(env) > 0:
-		say, _ := env["say"].(string)
-		return o("partly", confirmT(lang, "batch.phone.partly_title"), say)
 	case status == "unverified":
 		return o("check", confirmT(lang, "outcome.check"), confirmT(lang, "outcome.line.check"))
 	case status == "failed":
@@ -53,7 +55,7 @@ func cardOutcome(env map[string]any, isError bool, lang string, a attempt) map[s
 		return notDone(confirmT(lang, "say.busy"))
 	case code == "CONFIRM_PENDING":
 		return notDone(confirmT(lang, "outcome.line.pending"))
-	case code == "CODE_MISMATCH":
+	case code == "CODE_MISMATCH" && a.chat: // a form or window asks again on its own
 		return notDone(confirmT(lang, "outcome.line.code_mismatch"))
 	case code == "PLAN_INVALIDATED":
 		return notDone(confirmT(lang, "outcome.line.code_spent"))
@@ -63,9 +65,7 @@ func cardOutcome(env map[string]any, isError bool, lang string, a attempt) map[s
 		return notDone(confirmT(lang, "outcome.line.declined"))
 	case code == "CONFIRM_CANCELLED":
 		return notDone(confirmT(lang, "outcome.line.no_answer"))
-	case code == "CONFIRM_UNAVAILABLE" && a.phone && !a.tapped: // the phone gone or never asked; after a tap, the re-check failed
-		return notDone(confirmT(lang, "outcome.line.no_phone"))
-	case slices.Contains([]string{"refused", "declined", "cancelled"}, status):
+	case slices.Contains([]string{"refused", "declined", "cancelled"}, status), strings.Contains(message, "nothing was sent"):
 		return notDone(confirmT(lang, "outcome.line.nothing_changed"))
 	}
 	return o("unclear", confirmT(lang, "outcome.unclear"), confirmT(lang, "outcome.line.unclear"))
@@ -118,6 +118,14 @@ func withOutcome(result map[string]any, lang string, a attempt) map[string]any {
 		return result
 	}
 	return withEnvelope(result, func(env map[string]any) { env["outcome"] = outcome })
+}
+
+// withUnclear: result with the unclear outcome, for an answer about a change
+// that may have run though its code alone says nothing ran.
+func withUnclear(lang string, result map[string]any) map[string]any {
+	return withEnvelope(result, func(env map[string]any) {
+		env["outcome"] = map[string]any{"kind": "unclear", "title": confirmT(lang, "outcome.unclear"), "line": confirmT(lang, "outcome.line.unclear")}
+	})
 }
 
 // planGoals: each plan's goal and language as its result said them, per
@@ -195,7 +203,7 @@ func (srv *mcpServer) cardFields(name string, args map[string]json.RawMessage, r
 		}
 	}
 	lang = confirmLanguage(lang)
-	result = withOutcome(result, lang, attempt{})
+	result = withOutcome(result, lang, attempt{chat: srv.chat != nil})
 	return withEnvelope(result, func(env map[string]any) {
 		if env["lang"] == nil {
 			env["lang"] = lang

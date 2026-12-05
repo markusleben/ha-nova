@@ -739,7 +739,6 @@
   "outcome.line.no_answer_ios": "Home Assistant hat keine Antwort erhalten. Es wurde nichts geändert. Halte die Benachrichtigung nächstes Mal gedrückt und tippe dann auf einen Knopf. Optional ab der Home-Assistant-App 2026.9.3: Schalte „Aktionen beim Antippen anzeigen“ ein (Einstellungen → Companion-App → Benachrichtigungen), dann zeigt auch einfaches Antippen die Knöpfe von Änderungsanfragen.",
   "outcome.line.declined": "Du hast auf dem Handy abgelehnt. Es wurde nichts geändert.",
   "outcome.line.declined_container": "Am Handy, das mit deinem NOVA-Relay-Container verbunden ist, wurde abgelehnt. Es wurde nichts geändert.",
-  "outcome.line.no_phone": "Dafür braucht es ein Handy, das für dich mit HA NOVA verbunden ist. Der Eigentümer von Home Assistant verbindet es auf der NOVA-Seite. Es wurde nichts geändert.",
   "outcome.line.pending": "Auf deinem Handy wartet noch eine frühere Anfrage. Beantworte zuerst diese; diese hier wurde nicht gesendet.",
   "outcome.line.code_mismatch": "Der Code passt nicht. Es wurde nichts geändert. Tippe den Code von oben noch einmal ein.",
   "outcome.line.code_spent": "Der Code war zu oft falsch, deshalb gilt diese Vorschau nicht mehr. Es wurde nichts geändert. Frag einfach noch einmal.",

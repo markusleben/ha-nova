@@ -223,6 +223,8 @@ type chatJob struct {
 	outside      atomic.Bool            // ha-nova serve: its Relay ask runs without mcpVerbLock (askOutside)
 	askedOutside atomic.Bool            // a Relay ask ran (askOutside): a no came from the container's phone
 	askEnds      atomic.Int64           // when its phone ask ends (Unix ns), once asked
+	goal         string                 // the plan's goal as its result said it (planGoals), for ha_status
+	scope        jobScope               // what it changes, for ha_status's access check
 }
 
 // chatApply: in a chat app, ha_apply of this user's plan starts (or joins)
@@ -271,7 +273,8 @@ func (srv *mcpServer) chatApply(name string, args map[string]json.RawMessage, ar
 					fmt.Sprintf("Tell the user nothing changed yet: "+map[bool]string{false: "their phone", true: "the phone linked to their NOVA Relay container"}[old.relay]+" still has an open HA NOVA confirmation. Call ha_apply with plan_id %s right away, in this same answer, to wait for that one first (it sends no new notification), then apply this plan. You can't act once your answer ends, so never promise to do either on your own; if you end your answer first, tell the user to ask you again for this change.", open)))
 			}
 		}
-		job = &chatJob{done: make(chan struct{}), locked: make(chan struct{}), lang: confirmLanguage(plan.Lang), what: what, phone: phone, relay: relay, kind: plan.Kind}
+		job = &chatJob{done: make(chan struct{}), locked: make(chan struct{}), lang: confirmLanguage(plan.Lang), what: what, phone: phone, relay: relay, kind: plan.Kind,
+			goal: recallGoal(key).goal, scope: scopeOf(plan)}
 		b.jobs[key] = job
 		delete(b.kept, key) // a new attempt: ha_status follows it, not the last one
 		if phone {
@@ -297,7 +300,7 @@ func (srv *mcpServer) phoneJob(job *chatJob, args map[string]json.RawMessage, ar
 				a.s.close()
 			}
 		}
-		job.result = withOutcome(job.result, job.lang, attempt{phone: true, tapped: job.tapped.Load()})
+		job.result = withOutcome(job.result, job.lang, attempt{chat: true, phone: true, tapped: job.tapped.Load()})
 		srv.chat.bridge.mu.Lock()
 		job.ended = time.Now()
 		srv.chat.bridge.mu.Unlock()

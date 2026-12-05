@@ -742,7 +742,6 @@
   "outcome.line.no_answer_ios": "No answer reached Home Assistant. Nothing changed. Next time, press and hold the notification, then tap a button. Optional, with the Home Assistant app 2026.9.3 or later: turn on “Show actions when tapped” (Settings → Companion app → Notifications), and a plain tap shows the buttons of change requests too.",
   "outcome.line.declined": "You said no on your phone. Nothing changed.",
   "outcome.line.declined_container": "The phone linked to your NOVA Relay container said no. Nothing changed.",
-  "outcome.line.no_phone": "This needs a phone linked to HA NOVA for you. The Home Assistant owner links it on the NOVA page. Nothing changed.",
   "outcome.line.pending": "An earlier request still waits on your phone. Answer that one first; this one wasn't sent.",
   "outcome.line.code_mismatch": "The code didn't match. Nothing changed. Type the code from above again.",
   "outcome.line.code_spent": "The code was wrong too often, so this preview no longer works. Nothing changed. Just ask again.",
