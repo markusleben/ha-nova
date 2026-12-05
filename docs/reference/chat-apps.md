@@ -43,6 +43,8 @@ In Claude, open Customize → Connectors ("Anpassungen → Konnektoren") and cho
 
 Claude may ask again after an HA NOVA update, or now and then in a new chat. That comes from Claude: choose "Always allow" again.
 
+When Claude asks whether HA NOVA may show its cards (a small box under the answer that follows a change on your phone), choose "Always allow". If you say no, the chat works as before, in words only.
+
 ## Connect ChatGPT (on a computer)
 
 ChatGPT has no button that fills this in, so you paste the address. You need a paid plan (see "What you need"). Menu names in German are in brackets.
@@ -84,7 +86,7 @@ With anyone besides you on the list, going back to an older NOVA App refuses eve
 
 - Everyday changes, like a light, run right away and are checked afterwards.
 - Unlocks, the alarm, deletes, and other risky changes wait for the person who asked:
-  - **With a linked phone** (yours from setup, or the one linked in a person's row), it gets a notification (also on its watch). Press and hold it on an iPhone, or pull it down on Android, then tap the button. A plain tap doesn't answer; on an iPhone the question can come back once. The request stays open for up to 3 minutes. If you don't tap the button soon, the chat says it is still waiting; tap it, then tell the assistant to go on.
+  - **With a linked phone** (yours from setup, or the one linked in a person's row), it gets a notification (also on its watch). Press and hold it on an iPhone, or pull it down on Android, then tap the button. A plain tap doesn't answer; on an iPhone the question can come back once. The request stays open for up to 3 minutes. Where the chat app shows HA NOVA's card under the answer, the card says it waits for your phone and then shows how it ended, without you typing anything. Without the card, or if the answer ended before your tap, the chat says it is still waiting; tap the button, then tell the assistant to go on.
   - **Without a linked phone,** the chat shows a code to type back, only at Manage everything; below it, the change is refused. The AI can see this code too, so it protects less than a tap on your phone. For real protection, link your phone on the NOVA page (Chat apps, then "Link a phone…"), or on your computer (`ha-nova setup confirm-phone`) and then run `ha-nova chat-apps on` once more: it adds that phone for chat apps.
 - **Another phone:** open NOVA in Home Assistant, then Chat apps, then "Change phone…", and pick the phone. The phone that confirms now asks first, then the new one. "Stop phone confirmations" asks that phone too; chat apps then show a code, or refuse risky changes when codes are off. If the phone was removed from Home Assistant, the page lets you link a new one without it. Setup offers the same move after "Use another phone".
 - **A lost phone:** until you remove it in Home Assistant (Settings → Devices & services → Mobile App), chat apps refuse changes that need your OK; they don't fall back to a code. Once it's removed, link a new phone on the NOVA page (Chat apps, then "Link a new phone…").
