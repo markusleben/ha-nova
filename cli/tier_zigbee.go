@@ -231,24 +231,37 @@ func (e *tierEngine) joinListeners(stack string) {
 	})
 }
 
+// closeTopics: every topic a Zigbee2MQTT close publishes or makes the
+// bridge publish: the request itself, the bridge's answer, its info
+// (permit_join false, which the permit-join entities follow), and the info
+// line it logs on bridge/logging (Zigbee2MQTT lib/extension/bridge.ts,
+// lib/zigbee.ts). Nothing else under zigbee2mqtt/bridge/ (state, devices,
+// event, groups) changes on a close.
+var closeTopics = []string{zigbeePermitTopic, "zigbee2mqtt/bridge/response/permit_join", "zigbee2mqtt/bridge/info", "zigbee2mqtt/bridge/logging"}
+
 // closeListeners classifies what closing a Zigbee2MQTT network sets off
-// (Captain's decision A, 2026-12-03): the bridge's permit-join entities
-// change state, and the bridge answers under zigbee2mqtt/bridge/. Their
-// consumers (search/related), every state_changed event trigger that may
-// name them, and every read automation or running script that names them
-// or has an MQTT trigger (also in a wait) that can match a bridge topic are
-// classified as any call's consumers are, and so is every read config with
-// an event trigger or wait on every event, a template trigger, or a
-// wait_template, since a computed entity id may name them; only a typed
-// result counts
-// (typedOnly), so a close asks only when one of them reaches an unlock, an
-// opening, or a disarm. A registry or census that can't be read, or a
-// running script it can't read, is typed, and the census is rechecked
-// before sealing (recheckJoin). The census reads every enabled
-// automation's config once (batched; tierMaxAutomations), and nothing else
-// in the home; ZHA's close changes no entity and publishes nothing, so it
-// reads nothing. Known limit: an MQTT entity of the user's own on a bridge
-// topic is classified only through the permit-join entities' consumers.
+// (Captain's decision A, 2026-12-03), with the precision any entity change
+// gets: the bridge's permit-join entities change state, so their consumers
+// are scanned as an ordinary call's targets are (scanConsumers: what
+// search/related lists, matched on its triggers); and the close publishes
+// closeTopics, so every read automation or running script with an MQTT
+// trigger, also in a wait, that can match one of them is classified as a
+// consumer. A state_changed or every-event trigger that names no
+// permit-join entity, a template trigger, and a wait on events or on a
+// computed id are inspected as for a light change: not at all, beyond what
+// search/related lists (2026-12-06, after a real home's close was typed
+// through such listeners while a light change there was ordinary). Only a
+// typed result counts (typedOnly), so a close asks only when one of them
+// reaches an unlock, an opening, or a disarm. A wait that names a
+// permit-join entity counts too (a run waiting for the window to close),
+// and so does an MQTT wait, whether or not its automation runs, since a run
+// that starts before sealing is no gap (recheckJoin). A registry or census that can't be read, or a running
+// script it can't read, is typed, and the census is rechecked before
+// sealing. The census reads every enabled automation's config once
+// (batched; tierMaxAutomations), and nothing else in the home; ZHA's close
+// changes no entity and publishes nothing, so it reads nothing. Known
+// limit: an MQTT entity of the user's own on a bridge topic is classified
+// only through the permit-join entities' consumers.
 func (e *tierEngine) closeListeners(stack string) {
 	if stack != "zigbee2mqtt" {
 		return
@@ -274,14 +287,6 @@ func (e *tierEngine) closeListeners(stack string) {
 		if table.unreadRun {
 			e.gap(reasonListener, "", viaListenerScan, "a running script couldn't be read")
 		}
-		for _, hit := range table.hits["state_changed"] {
-			if !hit.literal || slices.Contains(permits, hit.entity) {
-				e.consumer(hit.automation, "event:state_changed", "", 1, nil)
-			}
-		}
-		for _, hit := range table.hits["*"] { // every event, state_changed included
-			e.consumer(hit.automation, "event:*", "", 1, nil)
-		}
 		for _, id := range slices.Sorted(maps.Keys(table.changed)) {
 			cfg := e.configs[id]
 			if cfg == nil || !closeConsumer(cfg, permits) {
@@ -298,55 +303,24 @@ func (e *tierEngine) closeListeners(stack string) {
 	})
 }
 
-// closeConsumer: a read automation or script that a Zigbee2MQTT close may
-// set off: it names one of the permit-join entities anywhere (a trigger, a
-// wait, a template), waits on state_changed events, on every event, or on
-// an event type it can't read, has a template trigger or a wait_template
-// (a computed entity id may name them), or has an MQTT trigger, top-level
-// or in a wait, that can match a bridge topic.
+// closeConsumer: cfg's own triggers, or a wait_for_trigger anywhere in it,
+// hold an enabled MQTT trigger whose topic filter matches one of
+// closeTopics (a templated or unreadable topic can match anything), or a
+// wait_template or wait_for_trigger names a permit-join entity: a run
+// waiting for the window to close goes on when it closes, which
+// search/related doesn't list.
 func closeConsumer(cfg map[string]any, permits []string) bool {
-	text, _ := json.Marshal(cfg)
-	waits := map[string]bool{}
-	collectWaits(cfg, waits)
-	return slices.ContainsFunc(permits, func(id string) bool { return strings.Contains(string(text), id) }) ||
-		waits["state_changed"] || waits["*"] || waits[""] || templateReaction(cfg) || mqttTriggerOnBridge(cfg)
-}
-
-// templateReaction: cfg's own triggers or a wait_for_trigger hold an enabled
-// template trigger, or a step anywhere waits on a wait_template.
-func templateReaction(cfg map[string]any) bool {
-	isTemplate := func(trigger map[string]any) bool { return firstPresent(trigger, "trigger", "platform") == "template" }
-	var waits func(node any) bool
-	waits = func(node any) bool {
-		switch n := node.(type) {
-		case []any:
-			return slices.ContainsFunc(n, waits)
-		case map[string]any:
-			if _, waiting := n["wait_template"]; waiting || slices.ContainsFunc(flattenTriggers(n["wait_for_trigger"]), isTemplate) {
-				return true
-			}
-			for _, v := range n {
-				if waits(v) {
-					return true
-				}
-			}
-		}
-		return false
+	names := func(v any) bool {
+		text, _ := json.Marshal(v)
+		return slices.ContainsFunc(permits, func(id string) bool { return strings.Contains(strings.ToLower(string(text)), id) })
 	}
-	return slices.ContainsFunc(flattenTriggers(firstPresent(cfg, "triggers", "trigger")), isTemplate) || waits(cfg)
-}
-
-// mqttTriggerOnBridge: cfg's own triggers, or a wait_for_trigger anywhere
-// in it, hold an enabled MQTT trigger whose topic can match one under
-// zigbee2mqtt/bridge/; a templated or unreadable topic can match anything.
-func mqttTriggerOnBridge(cfg map[string]any) bool {
-	onBridge := func(triggers []map[string]any) bool {
+	onClose := func(triggers []map[string]any) bool {
 		return slices.ContainsFunc(triggers, func(trigger map[string]any) bool {
 			if firstPresent(trigger, "trigger", "platform") != "mqtt" {
 				return false
 			}
-			topic, ok := trigger["topic"].(string)
-			return !ok || isTemplated(topic) || topicReachesBridge(topic)
+			filter, ok := trigger["topic"].(string)
+			return !ok || isTemplated(filter) || slices.ContainsFunc(closeTopics, func(topic string) bool { return topicMatches(filter, topic) })
 		})
 	}
 	var waits func(node any) bool
@@ -355,7 +329,7 @@ func mqttTriggerOnBridge(cfg map[string]any) bool {
 		case []any:
 			return slices.ContainsFunc(n, waits)
 		case map[string]any:
-			if onBridge(flattenTriggers(n["wait_for_trigger"])) {
+			if onClose(flattenTriggers(n["wait_for_trigger"])) || n["wait_template"] != nil && names(n["wait_template"]) || names(flattenTriggers(n["wait_for_trigger"])) {
 				return true
 			}
 			for _, v := range n {
@@ -366,24 +340,22 @@ func mqttTriggerOnBridge(cfg map[string]any) bool {
 		}
 		return false
 	}
-	return onBridge(flattenTriggers(firstPresent(cfg, "triggers", "trigger"))) || waits(cfg)
+	return onClose(flattenTriggers(firstPresent(cfg, "triggers", "trigger"))) || waits(cfg)
 }
 
-// topicReachesBridge: an MQTT topic filter matches some topic below
-// zigbee2mqtt/bridge/ (+ and # included).
-func topicReachesBridge(filter string) bool {
-	levels := strings.Split(filter, "/")
-	for i, want := range []string{"zigbee2mqtt", "bridge"} {
+// topicMatches: an MQTT topic filter matches topic (+ one level, # the
+// rest, its parent included).
+func topicMatches(filter, topic string) bool {
+	want, levels := strings.Split(filter, "/"), strings.Split(topic, "/")
+	for i, level := range want {
 		switch {
-		case i >= len(levels):
-			return false
-		case levels[i] == "#":
+		case level == "#":
 			return true
-		case levels[i] != "+" && levels[i] != want:
+		case i >= len(levels) || level != "+" && level != levels[i]:
 			return false
 		}
 	}
-	return len(levels) > 2
+	return len(want) == len(levels)
 }
 
 // typedOnly runs check and keeps what it found only when that is typed: a
