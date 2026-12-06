@@ -7,7 +7,7 @@
 // the end state read back from Home Assistant, things beside the target that
 // must stay as they were, and no seeded secret in any output.
 //
-//   TESTBED_FILES=1 npm run testbed:up && node scripts/e2e/testbed/scenarios.mjs [area ...]
+//   TESTBED_FILES=1 TESTBED_RADIO=1 npm run testbed:up && node scripts/e2e/testbed/scenarios.mjs [area ...]
 //
 // Scenarios live in scenarios/<area>.mjs (format: scenarios/README.md). On
 // the bed's gated Relay a typed change asks the phone lane's fake iPhone
@@ -27,7 +27,7 @@ const STATE = join(HERE, ".state");
 const HA = "http://127.0.0.1:18123";
 const REPORT = process.env.SCENARIO_REPORT || join(STATE, "scenario-eval.json");
 // A release run needs these; dropping a file must not drop its evidence.
-const RELEASE_AREAS = ["control", "devices", "integrations", "organize", "zigbee"];
+const RELEASE_AREAS = ["control", "devices", "integrations", "matter", "organize", "zigbee", "zwave"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LLAT = read("ha-llat");
 
@@ -104,6 +104,7 @@ function context(row) {
   const fail = (what) => { throw new Error(what); };
   const t = {
     ha, ws, sleep,
+    plan: (args) => tool("ha_plan", args), // a plan that must be refused: no tier, no ask
     check: (ok, what) => ok || fail(what),
     state: (id) => ha("GET", "/api/states/" + id),
     service: (domain, service, data) => ha("POST", `/api/services/${domain}/${service}`, data),
@@ -164,6 +165,7 @@ function context(row) {
       t.check(/^p_[0-9a-f]{12}$/.test(id ?? ""), `no plan id (${plan.status ?? "-"})`);
       if (!answer) return { plan };
       if (tier !== "ordinary") row.asks++;
+      if (tier === "typed") phoneAsks++;
       if (tier === "preview" && answer === "no") return { plan };
       let tapped, early = ""; // early: what held() found while the question was open (the tap still goes out, so the apply ends)
       if (tier === "typed") {
@@ -189,6 +191,11 @@ const wanted = process.argv.slice(2);
 const files = readdirSync(join(HERE, "scenarios")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
 const areas = wanted.length ? wanted : files;
 const rows = [];
+// The bed phone takes 10 asks an hour (nova/src/http/gate-owners.ts), its
+// link one of them, and an area up to 4: past this many typed asks the next
+// area starts on a fresh Relay and link.
+const PHONE_ASK_BUDGET = 5;
+let phoneAsks = 0;
 let crashed = "", secrets = [read("relay-token"), LLAT];
 const redact = (text) => secrets.reduce((s, secret) => s.split(secret).join("<secret>"), String(text));
 try {
@@ -210,6 +217,12 @@ try {
   await resetPushes();
   await link("ios");
   for (const [area, list] of suites) {
+    if (phoneAsks >= PHONE_ASK_BUDGET) {
+      await fixture();
+      await resetPushes();
+      await link("ios");
+      phoneAsks = 0;
+    }
     for (const scenario of list) {
       const row = { area, name: scenario.name, pass: false, wrong_tier: false, tiers: [], asks: 0, ms: 0, detail: "" };
       const started = Date.now(), phoneBefore = phoneFailures();

@@ -10,9 +10,9 @@ describe("Zigbee pairing (pairing.md)", () => {
   const pairing = flat("skills/integration-setup/pairing.md");
   const setup = flat("skills/integration-setup/SKILL.md");
 
-  it("is routed from Add a Device, Zigbee only", () => {
+  it("is routed from Add a Device, Zigbee here and codes in pairing-codes.md", () => {
     expect(setup).toContain("- Zigbee (ZHA, Zigbee2MQTT): `pairing.md`;");
-    expect(setup).toContain("- Z-Wave, Matter: not paired by HA NOVA yet;");
+    expect(setup).toContain("Z-Wave by SmartStart QR code: `pairing-codes.md`");
     expect(pairing).toContain("Install codes and QR codes: the Home Assistant UI (the CLI refuses them).");
   });
 

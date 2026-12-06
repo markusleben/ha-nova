@@ -85,7 +85,7 @@ Cancel: DELETE only this skill's unfinished flow. Never delete a pre-existing re
 
 - a discovered or inbox device: `add-device.md`; cloud, network: the add flow above;
 - Zigbee (ZHA, Zigbee2MQTT): `pairing.md`;
-- Z-Wave, Matter: not paired by HA NOVA yet; Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device (Matter: phone app);
+- Matter by pairing code, Z-Wave by SmartStart QR code: `pairing-codes.md`; else Settings > Connectivity > Zigbee, Z-Wave, or Matter > Add device;
 - then name and room: `add-device.md` → Name and Room.
 
 ### Options, Reconfigure, and Reload

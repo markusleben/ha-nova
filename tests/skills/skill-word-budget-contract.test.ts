@@ -124,6 +124,7 @@ const STANDALONE_MARKDOWN = new Set([
   "skills/health/availability-analysis.md",
   "skills/health/checkup.md",
   "skills/integration-setup/add-device.md",
+  "skills/integration-setup/pairing-codes.md",
   "skills/integration-setup/pairing.md",
   "skills/maintenance/maintenance-reference.md",
   "skills/migrate/source-mappings.md",

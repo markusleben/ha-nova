@@ -8,7 +8,7 @@ scenario eval in `docs/work/2026-11-30-capability-roadmap-spec.md`.
 and a release needs that run green on the commit it tags.
 
 ```bash
-TESTBED_FILES=1 npm run testbed:up
+TESTBED_FILES=1 TESTBED_RADIO=1 npm run testbed:up   # RADIO: the Matter and Z-Wave stand-ins (../radio)
 node scripts/e2e/testbed/scenarios.mjs            # every area
 node scripts/e2e/testbed/scenarios.mjs devices    # one area
 ```
@@ -57,6 +57,7 @@ export default [
 - Reads and setup: `t.state(id)`, `t.entity(id)` (registry row),
   `t.ha(method, path, body)` (REST), `t.ws(type, payload)` (one WebSocket
   command), `t.service(domain, service, data)`, `t.sleep(ms)`.
+- The bed's linked phone takes at most 10 asks an hour (`nova/src/http/gate-owners.ts`), so after 5 typed asks the next area starts on a fresh Relay and link; keep an area at 4 or fewer. A decline that needs no phone can use `t.plan(args)`, a plan that must be refused.
 - An area in `RELEASE_AREAS` (`../scenarios.mjs`) must keep its file; a
   run without arguments fails without it. Add a new area there once it
   counts for releases.
