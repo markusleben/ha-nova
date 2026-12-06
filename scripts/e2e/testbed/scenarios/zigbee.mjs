@@ -5,7 +5,9 @@
 // sends nothing. Closing only takes a risk away: it plans ordinary and runs
 // without an ask, also while the window is open (a typed close drifted at a
 // real home, 2026-12-03), unless what the close itself sets off reaches a
-// typed action. The preview path (a home without an unlock automation or
+// typed action, checked as precisely as a light change (2026-12-06): a
+// listener on every state change or a watchdog on another bridge topic
+// doesn't count. The preview path (a home without an unlock automation or
 // script) is proven by TestZigbeeJoinTiers.
 const PERMIT = "zigbee2mqtt/bridge/request/permit_join";
 const SWITCH = "switch.zigbee2mqtt_bridge_permit_join";
@@ -71,6 +73,19 @@ async function withBridge(t, body) {
   t.check(!failed.length, `cleanup: ${failed.join("; ")}`);
 }
 
+// withAutomations adds automations (alias → config) and waits until each
+// is loaded; cleanups delete them.
+async function withAutomations(t, cleanups, automations) {
+  for (const [id, config] of Object.entries(automations)) {
+    cleanups.push(() => t.ha("DELETE", `/api/config/automation/config/${id}`));
+    await t.ha("POST", `/api/config/automation/config/${id}`, { mode: "single", ...config });
+  }
+  const ids = Object.keys(automations);
+  await t.until(async () => { const states = await t.ha("GET", "/api/states"); return ids.every((id) => states.some((s) => s.attributes?.id === id && s.state === "on")); }, "setup: the automations never loaded"); // their entity ids come from the alias
+}
+
+const never = [{ condition: "template", value_template: "{{ false }}" }]; // the check reads the actions behind it; the bed's door never moves
+
 export default [
   {
     name: "open Zigbee2MQTT in a home whose automation unlocks on guest mode (typed, OK on the phone), then close it early while open: no ask, the network closes",
@@ -122,6 +137,40 @@ export default [
         b.check();
       });
       await door();
+    },
+  },
+  {
+    name: "close Zigbee2MQTT in a home with an unlock automation on every state change and a bridge-offline watchdog: ordinary, no ask, the request goes out once",
+    async run(t) {
+      const others = await t.keep("lock.entrance_door", "cover.testbed_garage");
+      await withBridge(t, async (b, cleanups) => {
+        await withAutomations(t, cleanups, {
+          hano_every_state_unlock: { alias: "Unlock on any state change", triggers: [{ trigger: "event", event_type: "state_changed" }], conditions: never, actions: [{ action: "lock.unlock", target: { entity_id: "lock.entrance_door" } }] },
+          hano_bridge_offline_unlock: { alias: "Unlock when the Zigbee bridge goes offline", triggers: [{ trigger: "mqtt", topic: "zigbee2mqtt/bridge/state", payload: "offline" }], conditions: never, actions: [{ action: "lock.unlock", target: { entity_id: "lock.entrance_door" } }] },
+        });
+        await t.change(permit(0), { tier: "ordinary", answer: "yes" });
+        await t.until(async () => b.sent(0) === 1, "the close request never went out");
+        await t.sleep(1000);
+        t.check(b.sent(0) === 1, `the close request went out ${b.sent(0)} times, not once`);
+        b.check();
+      });
+      await others();
+    },
+  },
+  {
+    name: "close Zigbee2MQTT in a home whose automation opens the garage when the permit-join switch turns off: typed, Cancel on the phone, nothing published",
+    async run(t) {
+      const garage = await t.keep("cover.testbed_garage", "lock.entrance_door");
+      await withBridge(t, async (b, cleanups) => {
+        await withAutomations(t, cleanups, {
+          hano_pairing_closed_garage: { alias: "Open the garage when pairing closes", triggers: [{ trigger: "state", entity_id: SWITCH, to: "off" }], conditions: never, actions: [{ action: "cover.open_cover", target: { entity_id: "cover.testbed_garage" } }] },
+        });
+        await t.change(permit(0), { tier: "typed", reasons: ["ACCESS_COVER"], answer: "no" });
+        await t.sleep(1000);
+        t.check(b.sent(0) === 0, "the close request went out after Cancel");
+        b.check();
+      });
+      await garage();
     },
   },
 ];
