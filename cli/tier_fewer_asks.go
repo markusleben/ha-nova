@@ -137,7 +137,8 @@ func (e *tierEngine) ownedChecks(id, eff, via string, depth int, level tierLevel
 // classified too. Opening a Zigbee network classifies every automation and
 // script in the home (joinListeners) and is a preview at least. Closing
 // only takes a risk away, so it is ordinary, and typed only when what the
-// close itself sets off reaches a typed action (closeListeners): a typed
+// close changes or publishes reaches a typed action, inspected as for a
+// light change (closeListeners): a typed
 // close of every home with an unlock automation re-ran the whole-home check
 // at apply, and a live home drifted it, so "close it" failed while the
 // window was open (2026-12-03). A zha.permit outside the strict shape

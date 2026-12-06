@@ -128,7 +128,7 @@ func TestZigbeeCloseInARealHome(t *testing.T) {
 			f.automation("pairing_lights", "z2", map[string]any{"triggers": []any{map[string]any{"trigger": "state", "entity_id": permitSwitch}}, "actions": many})
 		}, args: closing, exit: 3, tier: "typed", reasons: []string{reasonLimitCut}},
 	}
-	for _, topic := range closeTopics {
+	for _, topic := range []string{"zigbee2mqtt/bridge/request/permit_join", "zigbee2mqtt/bridge/response/permit_join", "zigbee2mqtt/bridge/info", "zigbee2mqtt/bridge/logging", "zigbee2mqtt/bridge/#", "+/bridge/info"} { // what a close publishes, not closeTopics itself
 		cases = append(cases, tierCase{name: "an MQTT trigger on " + topic + " that unlocks makes the close typed", setup: mqttOn(topic),
 			args: closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}})
 	}

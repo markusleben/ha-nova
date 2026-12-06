@@ -248,17 +248,19 @@ var closeTopics = []string{zigbeePermitTopic, "zigbee2mqtt/bridge/response/permi
 // trigger, also in a wait, that can match one of them is classified as a
 // consumer. A state_changed or every-event trigger that names no
 // permit-join entity, a template trigger, and a wait in a running script
-// count as they count for a light change: not at all, beyond what
+// are inspected as for a light change: not at all, beyond what
 // search/related lists (2026-12-06, after a real home's close was typed
-// through automations the close never sets off). Only a typed result
-// counts (typedOnly), so a close asks only when one of them reaches an
-// unlock, an opening, or a disarm. A registry or census that can't be
-// read, or a running script it can't read, is typed, and the census is
-// rechecked before sealing (recheckJoin). The census reads every enabled
-// automation's config once (batched; tierMaxAutomations), and nothing else
-// in the home; ZHA's close changes no entity and publishes nothing, so it
-// reads nothing. Known limit: an MQTT entity of the user's own on a bridge
-// topic is classified only through the permit-join entities' consumers.
+// through such listeners while a light change there was ordinary). Only a
+// typed result counts (typedOnly), so a close asks only when one of them
+// reaches an unlock, an opening, or a disarm. An MQTT wait counts whether
+// or not its automation runs, since a run that starts before sealing is no
+// gap (recheckJoin). A registry or census that can't be read, or a running
+// script it can't read, is typed, and the census is rechecked before
+// sealing. The census reads every enabled automation's config once
+// (batched; tierMaxAutomations), and nothing else in the home; ZHA's close
+// changes no entity and publishes nothing, so it reads nothing. Known
+// limit: an MQTT entity of the user's own on a bridge topic is classified
+// only through the permit-join entities' consumers.
 func (e *tierEngine) closeListeners(stack string) {
 	if stack != "zigbee2mqtt" {
 		return

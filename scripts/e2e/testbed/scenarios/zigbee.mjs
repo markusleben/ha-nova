@@ -56,6 +56,8 @@ async function bridge(t, cleanups) {
   await t.until(async () => probed || void (await publish(PERMIT, "probe", false)), "setup: the bridge stand-in never heard the broker");
   await t.until(async () => (await t.state(SWITCH).catch(() => null))?.state === "off", "the bridge's permit-join switch never appeared off");
   return {
+    // seedOpen: the bridge shows an open window without a plan, as after an open someone else confirmed
+    seedOpen: async () => { await info(120); await t.until(async () => (await t.state(SWITCH)).state === "on", "setup: the permit-join switch never showed the window open"); },
     sent: (time) => requests.filter((r) => r === time).length,
     check: () => t.check(!failures.length, `the bridge stand-in: ${failures.join("; ")}`),
   };
@@ -148,8 +150,9 @@ export default [
           hano_every_state_unlock: { alias: "Unlock on any state change", triggers: [{ trigger: "event", event_type: "state_changed" }], conditions: never, actions: [{ action: "lock.unlock", target: { entity_id: "lock.entrance_door" } }] },
           hano_bridge_offline_unlock: { alias: "Unlock when the Zigbee bridge goes offline", triggers: [{ trigger: "mqtt", topic: "zigbee2mqtt/bridge/state", payload: "offline" }], conditions: never, actions: [{ action: "lock.unlock", target: { entity_id: "lock.entrance_door" } }] },
         });
+        await b.seedOpen();
         await t.change(permit(0), { tier: "ordinary", answer: "yes" });
-        await t.until(async () => b.sent(0) === 1, "the close request never went out");
+        await t.until(async () => (await t.state(SWITCH)).state === "off", "the network didn't close");
         await t.sleep(1000);
         t.check(b.sent(0) === 1, `the close request went out ${b.sent(0)} times, not once`);
         b.check();
@@ -165,9 +168,11 @@ export default [
         await withAutomations(t, cleanups, {
           hano_pairing_closed_garage: { alias: "Open the garage when pairing closes", triggers: [{ trigger: "state", entity_id: SWITCH, to: "off" }], conditions: never, actions: [{ action: "cover.open_cover", target: { entity_id: "cover.testbed_garage" } }] },
         });
+        await b.seedOpen();
         await t.change(permit(0), { tier: "typed", reasons: ["ACCESS_COVER"], answer: "no" });
         await t.sleep(1000);
         t.check(b.sent(0) === 0, "the close request went out after Cancel");
+        t.check((await t.state(SWITCH)).state === "on", "the window closed after Cancel");
         b.check();
       });
       await garage();
