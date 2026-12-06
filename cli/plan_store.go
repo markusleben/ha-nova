@@ -74,7 +74,8 @@ type storedPlan struct {
 	ConfigRequest  *configRequest  `json:"config_request,omitempty"` // kinds write/delete/revert/restore
 	ConfigAction   *configAction   `json:"config_action,omitempty"`
 	RoomsRequest   *roomsRequest   `json:"rooms_request,omitempty"` // kind rooms (plan_rooms.go)
-	RawRequests    []rawRequest    `json:"raw_requests,omitempty"`  // kind raw (plan_raw.go); hashed exactly
+	RawRequests    []rawRequest    `json:"raw_requests,omitempty"`  // kind raw (plan_raw.go); hashed exactly, but a pairing code (PairingMAC)
+	PairingMAC     string          `json:"pairing_mac,omitempty"`   // kind raw that adds a device by its code: hashed in its place (radio_codes.go)
 	BatchMembers   []storedPlan    `json:"batch_members,omitempty"` // kind batch (plan_batch.go): the member plans, in order; hashed by id and hash
 	Reasons        []tierReason    `json:"reasons"`
 	Basis          map[string]any  `json:"basis"`

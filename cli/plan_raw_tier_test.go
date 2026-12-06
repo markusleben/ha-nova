@@ -30,7 +30,8 @@ func TestPlanRawTierCoversEveryAllowlistedRequest(t *testing.T) {
 		"recorder/clear_statistics", "backup/delete", "hacs/repositories/remove", "hacs/repository/download", "hacs/repository/remove",
 		"marketplace/warning/accept", "marketplace/repository/install", "marketplace/repository/uninstall",
 		"config/auth/create", "config/auth/delete", "assist_pipeline/pipeline/delete", "calendar/event/delete", "blueprint/delete", "config_entries/subentries/delete", "labs/update", "recorder/import_statistics",
-		"person/update"} // a bare update empties an unknown person's trackers (personFollows)
+		"person/update",                  // a bare update empties an unknown person's trackers (personFollows)
+		matterCommission, zwaveProvision} // this fake serves no /api/events: a join's listener census that can't be read is typed (rawJoin)
 	for _, collection := range rawWSCollections {
 		wantTyped = append(wantTyped, collection+"/delete")
 	}
@@ -48,6 +49,12 @@ func TestPlanRawTierCoversEveryAllowlistedRequest(t *testing.T) {
 		}
 		if strings.HasPrefix(wsType, "marketplace/repository/") {
 			payload["repository"] = "123"
+		}
+		if wsType == matterCommission {
+			payload["code"], payload["network_only"] = "34970112332", true
+		}
+		if wsType == zwaveProvision {
+			payload["entry_id"], payload["qr_code_string"] = "Ezw", smartStartTestQR
 		}
 		body, _ := json.Marshal(payload)
 		exit, env := plan("ws", payload)

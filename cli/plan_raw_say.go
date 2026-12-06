@@ -68,6 +68,10 @@ func rawItemLine(n *rawNamer, lang, endpoint string, payload map[string]any) (ve
 	wsType, _ := payload["type"].(string)
 	collection, op, idKey := rawCollection(wsType)
 	switch {
+	case wsType == matterCommission: // never the code (radio_codes.go)
+		return "add", confirmT(lang, "raw.object.matter")
+	case wsType == zwaveProvision:
+		return "add", confirmT(lang, "raw.object.zwave")
 	case wsType == "config/entity_registry/update":
 		return "change", withFields(lang, confirmT(lang, "raw.object.entity", "entity", n.entity(payload["entity_id"])), n.fields(lang, payload, "entity_id"))
 	case wsType == "config/entity_registry/remove":
