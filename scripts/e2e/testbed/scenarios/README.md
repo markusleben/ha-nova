@@ -57,6 +57,7 @@ export default [
 - Reads and setup: `t.state(id)`, `t.entity(id)` (registry row),
   `t.ha(method, path, body)` (REST), `t.ws(type, payload)` (one WebSocket
   command), `t.service(domain, service, data)`, `t.sleep(ms)`.
+- The bed's linked phone takes at most 10 asks an hour (`nova/src/http/gate-owners.ts`), and every typed `answer` is one. Over it, the ask never reaches the phone and the row times out. A new area proves its decline without the phone where it can (`t.plan(args)` for a plan that must be refused).
 - An area in `RELEASE_AREAS` (`../scenarios.mjs`) must keep its file; a
   run without arguments fails without it. Add a new area there once it
   counts for releases.

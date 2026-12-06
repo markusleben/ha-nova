@@ -104,6 +104,7 @@ function context(row) {
   const fail = (what) => { throw new Error(what); };
   const t = {
     ha, ws, sleep,
+    plan: (args) => tool("ha_plan", args), // a plan that must be refused: no tier, no ask
     check: (ok, what) => ok || fail(what),
     state: (id) => ha("GET", "/api/states/" + id),
     service: (domain, service, data) => ha("POST", `/api/services/${domain}/${service}`, data),

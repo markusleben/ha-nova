@@ -28,14 +28,14 @@ export default [
     },
   },
   {
-    name: "add a Z-Wave device by SmartStart, Cancel on the phone: typed, nothing sent",
+    name: "add a Z-Wave device from an S2-only QR code: refused, nothing sent, the code not repeated",
     async run(t) {
-      const { entry, rows } = await devicesOf(t, "zwave_js");
+      const { entry } = await devicesOf(t, "zwave_js");
       const radio = await t.watch("testbed_radio");
-      quiet(t, await t.change(provision(entry.entry_id), { tier: "typed", answer: "no" }));
-      await t.sleep(4000);
-      t.check(!(await radio()).length, "provisioned after Cancel");
-      t.check((await devicesOf(t, "zwave_js")).rows.length === rows.length, "a device joined after Cancel");
+      const out = await t.plan({ kind: "raw", requests: [{ endpoint: "ws", payload: { type: "zwave_js/provision_smart_start_node", entry_id: entry.entry_id, qr_code_string: "9000" + QR.slice(4) } }] });
+      t.check(out.error && !out.plan, `planned: ${out.tier ?? out.status}`);
+      quiet(t, out);
+      t.check(!(await radio()).length, "provisioned");
     },
   },
 ];

@@ -2,7 +2,9 @@
 // Matter stand-in (radio/matter, TESTBED_RADIO=1): matter/commission adds a
 // device the way a Matter server adds one already on the network. The bed's
 // home has an automation that unlocks a door (seed A: guest mode), so the
-// phone asks (decision A); the preview path is TestMatterCommissionTiers. The
+// phone asks (decision A); the preview path is TestMatterCommissionTiers, and
+// Cancel on the phone is proven by the control and zigbee areas (the bed
+// phone takes 10 asks an hour, gate-owners.ts, so this area spends one). The
 // code is a secret: it never shows in an answer.
 const CODE = "3497-011-2332";
 const commission = { kind: "raw", requests: [{ endpoint: "ws", payload: { type: "matter/commission", code: CODE } }] };
@@ -29,13 +31,13 @@ export default [
     },
   },
   {
-    name: "add a Matter device by its code, Cancel on the phone: typed, nothing sent, no new device",
+    name: "add a new Matter device over Bluetooth by its code: refused, nothing sent, the code not repeated",
     async run(t) {
-      const before = (await devicesOf(t, "matter")).rows.length;
       const radio = await t.watch("testbed_radio");
-      quiet(t, await t.change(commission, { tier: "typed", answer: "no" }));
-      t.check(!(await radio()).length, "the code went out after Cancel");
-      t.check((await devicesOf(t, "matter")).rows.length === before, "a device was added after Cancel");
+      const out = await t.plan({ kind: "raw", requests: [{ endpoint: "ws", payload: { type: "matter/commission", code: CODE, network_only: false } }] });
+      t.check(out.error && !out.plan, `planned: ${out.tier ?? out.status}`);
+      quiet(t, out);
+      t.check(!(await radio()).length, "the code went out");
     },
   },
 ];
