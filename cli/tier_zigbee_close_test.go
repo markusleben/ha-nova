@@ -22,7 +22,9 @@ func unlockingListener(trigger func(entity string) map[string]any) func(f *fakeH
 }
 
 // A listener the ordinary path doesn't count for a light change doesn't
-// count for a close either: the close's own check is the same.
+// count for a close either: the close's own check is the same. The one
+// addition, a wait that names a permit-join entity, is in
+// TestZigbeeCloseSetsOff.
 func TestZigbeeCloseMatchesALightChange(t *testing.T) {
 	shapes := map[string]func(f *fakeHA, entity string){
 		"a state_changed trigger on every entity": unlockingListener(func(string) map[string]any {
@@ -34,8 +36,9 @@ func TestZigbeeCloseMatchesALightChange(t *testing.T) {
 		"a template trigger naming the entity": unlockingListener(func(entity string) map[string]any {
 			return map[string]any{"trigger": "template", "value_template": fmt.Sprintf("{{ is_state('%s', 'off') }}", entity)}
 		}),
-		"a running script that waits on the entity": func(f *fakeHA, entity string) {
-			f.script("after", map[string]any{"wait_template": fmt.Sprintf("{{ is_state('%s', 'off') }}", entity)}, step("lock.unlock", "lock.front"))
+		"a running script that waits on a computed id": func(f *fakeHA, entity string) {
+			domain, object := splitID(entity)
+			f.script("after", map[string]any{"wait_template": fmt.Sprintf("{{ is_state('%s.' ~ '%s', 'off') }}", domain, object)}, step("lock.unlock", "lock.front"))
 			f.states["script.after"]["state"] = "on"
 		},
 	}

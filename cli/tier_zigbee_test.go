@@ -276,10 +276,11 @@ func permitJoinSwitch(f *fakeHA) {
 
 // A close is typed only through what it sets off (decision A), with the
 // precision of a light change: the permit-join entities' consumers as
-// search/related lists them, MQTT triggers and running waits on a topic the
-// close publishes, and runs that start before sealing. A listener on every
-// state change or event, a template, and a running wait on an entity count
-// as they count for a light change (TestZigbeeCloseMatchesALightChange).
+// search/related lists them, MQTT triggers and waits on a topic the close
+// publishes, waits that name a permit-join entity, and runs that start
+// before sealing. A listener on every state change or event, a template
+// trigger, and a wait on a computed id count as they count for a light
+// change (TestZigbeeCloseMatchesALightChange).
 func TestZigbeeCloseSetsOff(t *testing.T) {
 	stateEvent := func(entity string) func(*fakeHA) {
 		return func(f *fakeHA) {
@@ -329,9 +330,12 @@ func TestZigbeeCloseSetsOff(t *testing.T) {
 			args: closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
 		{name: "a state_changed trigger on another entity that unlocks keeps the close ordinary", setup: stateEvent("light.hall"),
 			args: closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
-		{name: "a running script that waits on the permit-join switch, then unlocks, keeps the close ordinary",
+		{name: "a running script that waits on the permit-join switch, then unlocks, makes the close typed",
 			setup: runningScript(map[string]any{"wait_template": "{{ is_state('switch.zigbee2mqtt_bridge_permit_join', 'off') }}"}),
-			args:  closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
+		{name: "a running script that waits for the permit-join switch to turn off, then unlocks, makes the close typed",
+			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "state", "entity_id": "switch.zigbee2mqtt_bridge_permit_join", "to": "off"}}}),
+			args:  closing, exit: 3, tier: "typed", reasons: []string{reasonAccessLock}},
 		{name: "a running script that waits on state_changed events, then unlocks, keeps the close ordinary",
 			setup: runningScript(map[string]any{"wait_for_trigger": []any{map[string]any{"trigger": "event", "event_type": "state_changed"}}}),
 			args:  closing, exit: 0, tier: "ordinary", absent: []string{reasonAccessLock}},
