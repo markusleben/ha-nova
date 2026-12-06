@@ -39,7 +39,7 @@ describe("release notes contract", () => {
     expect(goreleaser).not.toContain("winget");
   });
 
-  it("keeps v0.40.0 release-facing wording aligned to the shipped stack", () => {
+  it("keeps v0.41.0 release-facing wording aligned to the shipped stack", () => {
     const relayVersion = /^version:\s*"([^"]+)"\s*$/m.exec(readFileSync("nova/config.yaml", "utf8"))?.[1] ?? "";
     // Any App version the notes name is the App in nova/config.yaml: the App promote PR's `npm run bump -- --relay` sets both.
     const notedApps = [...(stableNotes ?? "").matchAll(/NOVA (?:Relay |App to )(\d+\.\d+\.\d+)/g)];
@@ -51,20 +51,20 @@ describe("release notes contract", () => {
     expect(stableNotes).toMatch(/^\*\*Update the NOVA App to \d+\.\d+\.\d+\.\*\* Much of this release runs in the App, so update it and HA NOVA on every computer together\./);
     expect(stableNotes).toContain("Settings > Apps > NOVA Relay > Update");
     expect(stableNotes).toContain("Then run `ha-nova update` on each computer.");
-    // 0.40 changes the server instructions (#1362), so the tools version changes and ChatGPT asks once for a Refresh.
-    expect(stableNotes).toContain("**Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh.");
+    // 0.41 changes no tool text or instructions, so the tools version stays and ChatGPT needs no Refresh.
+    expect(stableNotes).not.toContain("Refresh it once");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Close Zigbee pairing early without an extra OK\.\*\* Say "close it"/);
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat\.\*\* Check the preview/);
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
-    // 0.40: plan output keeps the deciding reasons plus a count per code (#1359).
-    expect(stableNotes).toContain("**Shorter previews.** A long list of reasons now shows at most 8, led by the ones that decided whether HA NOVA asks, plus a count per kind. `--all-reasons` shows every one.");
-    // 0.40: an older App may still rate the close typed and hold it for a person (428), which fails safe (#1361).
-    expect(stableNotes).toContain("**Update the NOVA App, or closing pairing may still ask for your OK.**");
-    // Fixes: dropped reads retry one at a time (#1360, #1358); ChatGPT's own refusal named honestly (#1362).
-    expect(stableNotes).toContain("**Dropped reads are retried one at a time.**");
-    expect(stableNotes).toContain("**When ChatGPT on a phone doesn't allow a step, the assistant says so.**");
+    // 0.41: what stays in the Home Assistant UI, and the codes never shown (#1374, #1375).
+    expect(stableNotes).toContain("**Some pairing stays in the Home Assistant UI:** a brand-new Matter device over Bluetooth, classic Z-Wave inclusion, an S2 PIN, Z-Wave Long Range, cancelling SmartStart, and removing a failed Z-Wave device.");
+    expect(stableNotes).toContain("**Codes, QR text, and Z-Wave DSKs never appear in HA NOVA's answers.**");
+    // 0.41: an older App refuses both new requests and may still rate the close typed, which fails safe (#1373, #1374).
+    expect(stableNotes).toContain("**Update the NOVA App, or adding Matter and Z-Wave devices is refused and closing Zigbee2MQTT pairing may still ask.**");
+    // Fix: the Zigbee2MQTT close counts consumers like an ordinary light change plus the exact close topics (#1373).
+    expect(stableNotes).toContain("**Closing Zigbee2MQTT pairing no longer asks in homes with many automations.**");
     // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
     expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");
     expect(updateGuide).toContain("## Updating From an Older Version");
@@ -112,6 +112,8 @@ describe("release notes contract", () => {
     expect(readme).toContain('*"Rename all bedroom lights to one naming scheme"*');
     // 0.39: Zigbee pairing from chat (#1349, #1351, #1352).
     expect(readme).toContain('*"Pair my new Zigbee bulb"* | With ZHA or Zigbee2MQTT');
+    // 0.41: Matter by pairing code and Z-Wave by SmartStart (#1374, #1375).
+    expect(readme).toContain('*"Add my Matter plug, here\'s its pairing code"* | Adds a Matter device that another app already controls');
     // 0.37: one confirmation for a whole repair or setup dialog (#1325).
     expect(readme).toContain("Deletes and sensitive changes take your own confirmation, once for a whole repair or setup dialog.");
     // 0.33: the chat code for a computer nobody sits at, the phone offer, and setup --server on the page.
