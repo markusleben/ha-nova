@@ -78,9 +78,9 @@ release:
 
     ## New Features
 
-    - **Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat.** One preview, or your OK if an automation or script could unlock, open, or disarm. Then HA NOVA names it and puts it in a room.
+    - **Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat.** Check the preview and say yes; it asks for your OK when it could set off an unlock, opening, or disarm. Then it can name the device.
     - **The Matter device works with another app first.** Share it from that app, or turn on its pairing mode, then give HA NOVA the code. For Z-Wave, paste the QR text and power the device on near the hub.
-    - **Codes, QR text, and Z-Wave DSKs never appear in HA NOVA's answers.** Home Assistant's own error text is replaced too, because it can repeat the code.
+    - **Codes, QR text, and Z-Wave DSKs never appear in HA NOVA's answers.** Your chat app does see what you type, so pairing in Home Assistant works too. Home Assistant's own pairing errors are replaced.
     - **Some pairing stays in the Home Assistant UI:** a brand-new Matter device over Bluetooth, classic Z-Wave inclusion, an S2 PIN, Z-Wave Long Range, cancelling SmartStart, and removing a failed Z-Wave device.
 
     ## What To Watch
@@ -92,7 +92,7 @@ release:
 
     ## Bug Fixes
 
-    - **Closing Zigbee2MQTT pairing no longer asks in homes with many automations.** It now checks what the close really sets off, like an everyday light change, and still asks if that could unlock, open, or disarm.
+    - **Closing Zigbee2MQTT pairing no longer asks in homes with many automations.** It checks what the close sets off, like a light change, and asks only if that could unlock, open, or disarm, or if it can't finish checking.
 
     Stable install commands are release-pinned for this tag.
 

@@ -54,7 +54,7 @@ describe("release notes contract", () => {
     // 0.41 changes no tool text or instructions, so the tools version stays and ChatGPT needs no Refresh.
     expect(stableNotes).not.toContain("Refresh it once");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat\.\*\* One preview/);
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat\.\*\* Check the preview/);
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);

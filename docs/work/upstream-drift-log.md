@@ -888,12 +888,12 @@ standing recheck stay here.
     stops at the first invalid character and drops the rest).
     `cli/zwave_qr.go` is a strict port that sends characters zwave-js only
     tolerates to the Home Assistant UI (its comment says so), so this label
-    is refused with "the text is no Z-Wave QR code" and the person is sent
-    to Settings > Connectivity > Z-Wave. Effect: fail closed, no wrong
+    is refused with "the text is no Z-Wave QR code" and nothing is sent
+    (the skill passes on that refusal). Effect: fail closed, no wrong
     add. The Home Assistant UI cannot read such a label either until the
     app ships `15.32.4` (`master` of the app repo is `1.11.0` with
     `15.32.3`). If wanted: mirror the tolerance in the port (about
-    ten lines) after the app ships it; not a blocker.
+    ten lines) after the app ships it; not a blocker. Tracked as #1376.
   - `dev`: `zwave_js/api.py` and manifest identical to `2026.12.0`; the
     last commit to the file is 2026-11-25 (#194231).
 - Core `2026.12.1` preview (`2026.12.0...rc`, 71 files, 34 commits, no
