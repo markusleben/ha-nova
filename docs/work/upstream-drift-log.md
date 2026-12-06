@@ -735,3 +735,229 @@ standing recheck stay here.
   child-device list (ZHA `2.5.x` quirks) once the pairing skills handle
   child rows, and re-check that `supervisor/api` stays
   administrator-only.
+
+## 2026-12-06 — pre-release screen (v0.41.0 cycle): HA 2026.12.0 stable + contributors blog + HACS + Supervisor + Zigbee2MQTT + Matter + Z-Wave JS
+
+- Window screened: Core releases after `2026.12.0` (none; `2026.12.0` of
+  2026-12-02 18:57 UTC is still the newest, and the stable and beta
+  channels both list Core `2026.12.0` and Supervisor `2026.12.0`). The
+  `rc` branch already carries "Bump version to 2026.12.1" (34 commits
+  ahead of the `2026.12.0` tag) but no tag, so no patch is out yet.
+  contributors.home-assistant.io/blog after 2026-12-03 (no newer post;
+  the feed's newest is the already-screened 2026-12-03 Marketplace
+  filter); HACS releases after `2.0.5` (none); Supervisor releases after
+  `2026.12.0` (none; `main` has nine commits since 2026-12-01, none a
+  release); Zigbee2MQTT after `2.14.4` (none; no commit to
+  `lib/extension/bridge.ts` or `lib/extension/homeassistant.ts` since
+  2026-12-01).
+- The 0.41 train (`98dff960..origin/release/0.41`, head `1ce2a3f7`: #1373
+  Zigbee close ask, #1374 CLI Matter code and Z-Wave SmartStart, #1375
+  skills) names two Home Assistant routes newly:
+  - `matter/commission` (`cli/radio_codes.go`, `cli/relay_raw_allow.go:133`,
+    `skills/integration-setup/pairing-codes.md`), sent only as
+    `{"type":"matter/commission","code":"<code>","network_only":true}`.
+  - `zwave_js/provision_smart_start_node` (`relay_raw_allow.go:134`),
+    sent with `entry_id` and `qr_provisioning_information` only.
+  - `zwave_js/network_status` is not new (a read since before 0.40, in
+    `relay_raw_allow.go:77` and `skills/fallback/relay-ready.md:23`);
+    `matter/commission_on_network` is not used and the CLI refuses it
+    (the allowlist holds only `matter/commission`).
+  Both exist with the pinned shape at Core `2026.12.0`. The Matter and
+  Z-Wave `api.py` files are identical at `2026.12.0` and `dev` except as
+  noted below.
+- Matter, Core `2026.12.0` `matter/api.py` (the same file at `2026.11.3`
+  and `dev`; the only change in `components/matter/` since `2026.11.3` is
+  the `manifest.json` client pin):
+  - `matter/commission`: `@require_admin`, schema `code: str` (required),
+    `network_only: bool` (optional); the handler calls
+    `matter_client.commission_with_code(code, network_only=msg.get("network_only", True))`
+    and answers `send_result` with no data once the device is added. The
+    CLI's literal `network_only: true` matches the default. The paired
+    administrator token satisfies `require_admin`; a non-administrator
+    fails closed on both sides.
+  - Errors: `MatterError` becomes `send_error(id, str(err.error_code), err.args[0])`,
+    so `NodeCommissionFailed` arrives as WS error code `"1"` with the
+    server's message. `MissingNode` and `ServerVersionTooOld` become
+    `not_found` and `not_supported`. The server's `reason`
+    (`not-discovered`, `passcode-mismatch`, `invalid-payload`,
+    `attestation-rejected`, `timeout`, `other`; matterjs-server schema 14)
+    is not forwarded by Home Assistant. `pairingOutcome`
+    (`cli/radio_codes.go:245`) goes by the error code and the
+    `UPSTREAM_WS_TIMEOUT` timeout only and never shows Home Assistant's
+    own message, so nothing depends on `reason`.
+  - `matter/commission_on_network` (`pin: int`, optional `ip_addr: str`),
+    `matter/open_commissioning_window`, `matter/set_wifi_credentials`
+    and `matter/set_thread_dataset` are all unchanged and not used by the
+    train.
+  - Requirement pin: Core `2026.12.0` moves `matter-python-client` from
+    `1.5.5` (`2026.11.3`) to `1.6.1` (#194734, merged 2026-11-26). That
+    client is the matterjs-server Python client (client `SCHEMA_VERSION`
+    11; `network_only` needs server schema 6). The Matter Server app on
+    `master` is `9.3.0` and ships server `1.5.5` (schema 14); server
+    `1.6.0` (2026-11-14) and `1.6.1` (2026-11-25, schema 15, minimum 11)
+    are out but no app carries them yet. Client `1.6.1` works with both
+    servers, so the commission route is unaffected by the skew.
+  - matterjs-server `1.5.0` to `1.6.1` changes that touch commissioning
+    by code (CHANGELOG.md, `docs/websockets_api.md`):
+    - Hit, Relay wait shorter than the server search: without
+      `discovery_timeout_s` (schema 14; `matter/commission` does not pass
+      it) matter.js searches for 3 minutes. The Relay stops waiting at
+      120 s (`nova/src/ha/ws-client.ts:80`, `SLOW_REQUEST_TIMEOUT_MS`) and
+      the CLI at 150 s (`cli/relay_write.go:24`, `matterCommissionWait`),
+      so for a device that is slow to be found the server can still add it
+      after the CLI saw `UPSTREAM_WS_TIMEOUT`. Already handled: that
+      timeout is `unknown`, "Home Assistant is still adding the device",
+      with a next step that says never apply again and watch
+      (`radio_codes.go:252`, `plan_raw_apply.go:170`;
+      `pairing-codes.md` §5 and §6, watch up to 2 minutes after the
+      result). No change needed; if a person reports a device that
+      appeared late, this is why. Not compared with the `1.5.5` default.
+    - `1.6.0`: after a failed commissioning attempt the device can be added
+      again right away (before: only after a waiting time), so the
+      skill's "offer one more try" after a failure now works at once.
+    - `1.6.0`: adding a device is refused when its certification was not
+      signed by the CSA or its security data is invalid (and, since
+      `1.5.0`, the error names the failed checks). A DIY or test-certified
+      device is refused with error code `"1"`; the CLI reports "did not add
+      the device" without Home Assistant's text. By design, no change.
+    - `1.6.1`: BLE proxy fixes only (Bluetooth connection closed after
+      commissioning, 60 s proxy command timeout, larger packets). Not
+      reached: the train sends `network_only: true`, so a new device that
+      needs Bluetooth goes to the Home Assistant phone app.
+    - `1.6.0` (breaking, Matter Server dashboard only): uploading an OTA
+      file needs `--enable-test-net-dcl`. Unrelated to the pinned
+      surfaces.
+  - `dev` (2027.1 line): `matter/api.py` and the manifest are identical to
+    `2026.12.0`; `components/matter/` since 2026-11-26 is entity fixes
+    (contact sensor primary entity, thermostat 0 °C, action field enums)
+    and no WS shape.
+- Z-Wave JS, Core `2026.12.0` `zwave_js/api.py`:
+  - `zwave_js/provision_smart_start_node`: `@require_admin`; required
+    `entry_id: str` and `qr_provisioning_information`
+    (`QR_PROVISIONING_INFORMATION_SCHEMA`: required `version`,
+    `securityClasses`, `dsk`, `genericDeviceClass`, `specificDeviceClass`,
+    `installerIconType`, `manufacturerId`, `productType`, `productId`,
+    `applicationVersion`; optional `maxInclusionRequestInterval`, `uuid`,
+    `supportedProtocols`, `requestedSecurityClasses`, `status` default
+    active; extra keys allowed); optional `protocol`, `device_name`,
+    `area_id`. It does not take `qr_code_string`
+    or `planned_provisioning_entry` (those belong to
+    `zwave_js/add_node`, which takes exactly one of
+    `planned_provisioning_entry`, `qr_provisioning_information`,
+    `qr_code_string`, `dsk`; `zwave_js/parse_qr_code_string` takes
+    `entry_id` plus `qr_code_string` and returns the information, but its
+    answer shows the DSK, which is why the CLI parses the text itself).
+    `skills/integration-setup/pairing-codes.md` §4 plans `qr_code_string`,
+    and `cli/radio_codes.go` (`pairingIngress`, `parseSmartStartQR`,
+    `pairingShape`) rewrites it to `qr_provisioning_information` before
+    anything is sent; every key in `smartStartFields` is a name the schema
+    reads (`api.py:150-195`). `device_name`, `area_id` and `protocol` are
+    refused by `pairingShape`, so the placeholder device and the new area
+    check never apply.
+  - Behaviour: a version 0 (S2) QR code answers `invalid_format` "QR code
+    version S2 is not supported" (the CLI refuses it first,
+    `zwave_qr.go:34`); the handler calls
+    `driver.controller.async_provision_smart_start_node(ProvisioningEntry)`
+    and answers `send_result` with no data when no `device_name` is sent
+    (no device row until the node joins, which the skill's watch expects);
+    `FailedCommand` becomes a WS error with the server's code; entry not
+    loaded gives `not_loaded`. `SecurityClass` accepts `-1, 0, 1, 2, 7`
+    and `Protocols` `0` and `1`; the CLI's allowed classes (0-2, 7) match.
+    A QR code advertising a protocol bit above 1 would be sent and
+    refused by Home Assistant with an error. zwave-js's parser emits the
+    same bits, so the repo and upstream behave alike; fail-closed, noise
+    only.
+  - `zwave_js/network_status`: `@require_admin`, exactly one of
+    `entry_id` and `device_id` (neither gives `invalid_format`), unchanged.
+  - Only change since `2026.11.3`: `area_id` is checked against the area
+    registry (`not_found` "Area ... not found") when `device_name` is
+    given (#194231, `api.py:1243-1248`); two `assert client and client.driver`
+    lines were dropped. Not reachable from the train.
+  - Requirement pin: `zwave-js-server-python` `0.74.0` to `0.75.0`
+    (2026-11-12): "Require schema 52" (#1554, breaking), preserve raw
+    unknown enum values, fractional metadata bounds. No change to
+    provisioning. Server side: zwave-js-server `3.12.0` (2026-11-10,
+    schema 52, zwave-js `15.32.3`) is what the Z-Wave JS app `1.11.0`
+    ships; it matches the `0.75.0` client. A newer Core with an older
+    Z-Wave JS app (schema 51) is a repair problem for the person's
+    `zwave_js` entry, not a change in the route.
+  - Hit, zwave-js `15.32.4` (2026-11-19, not in the app yet):
+    "Tolerate slightly malformed SmartStart QR codes" (#9449; some Heatit
+    Z-TRM6 labels carry the application version as a float, ending
+    `…9999999999999`; the parser now checks the checksum on the raw text,
+    stops at the first invalid character and drops the rest).
+    `cli/zwave_qr.go` is a strict port that sends characters zwave-js only
+    tolerates to the Home Assistant UI (its comment says so), so this label
+    is refused with "the text is no Z-Wave QR code" and nothing is sent
+    (the skill passes on that refusal). Effect: fail closed, no wrong
+    add. The Home Assistant UI cannot read such a label either until the
+    app ships `15.32.4` (`master` of the app repo is `1.11.0` with
+    `15.32.3`). If wanted: mirror the tolerance in the port (about
+    ten lines) after the app ships it; not a blocker. Tracked as #1376.
+  - `dev`: `zwave_js/api.py` and manifest identical to `2026.12.0`; the
+    last commit to the file is 2026-11-25 (#194231).
+- Core `2026.12.1` preview (`2026.12.0...rc`, 71 files, 34 commits, no
+  tag): integration fixes (KNX, Freebox, iCloud, Withings, Waze, Matter
+  contact sensor primary entity, template cover tilt options, numeric
+  state trigger trace overwrite, frontend `20261125.5`). Only two touch
+  pinned surfaces, neither changes a shape:
+  - Backup: #196511 accepts the Supervisor's `apps/local` folder name and
+    `apps_local` archive (Supervisor `2026.10.1` and later write them; the
+    v1 API Core uses still says `addons/local`). It fixes encrypting,
+    decrypting and reading uploaded backups; `backup/info`,
+    `backup/details` and `backup/generate*` as pinned in
+    `skills/backup/SKILL.md` are unchanged.
+  - Trace: #195948 stops the numeric state trigger from overwriting the
+    trace of other runs; `trace/list` and `trace/get` shapes unchanged.
+  Nothing in `components/hassio/`, `components/config/`,
+  `components/websocket_api/`, `components/zha/`, `components/mqtt/` or
+  `components/zwave_js/` is in the compare.
+- Zigbee2MQTT (the train's #1373 and the `2026-12-05` read): `bridge.ts`
+  and `homeassistant.ts` have no commit since 2026-12-01, so the
+  `bridge/request/permit_join` and `unique_id` shapes read at `2.14.4` on
+  2026-12-05 hold. HACS `2.0.5` (2025-01-28) is still the newest; no HACS
+  surface changes.
+- Test bed pin: `scripts/e2e/testbed/docker-compose.yml:8` still pins
+  `homeassistant/home-assistant:2026.11.3`. The new bed stand-ins
+  (`scripts/e2e/testbed/radio/matter/__init__.py`,
+  `radio/zwave_js/__init__.py`) register their own `matter/commission`
+  and `zwave_js/provision_smart_start_node`, so the bed does not run the
+  real Core handlers. They copy the real shapes (the Matter stand-in:
+  `code: str`, `network_only` default true, `require_admin`; the Z-Wave
+  one: `qr_provisioning_information`) and use `probatio`, which Core
+  `2026.12.0` uses too. A real Matter server and a Z-Wave JS server are
+  not exercised by any lane; the Cloud checklist and phone lanes stay
+  with the maintainer.
+- Source checked: [Core releases](https://api.github.com/repos/home-assistant/core/releases?per_page=6)
+  and the [`2026.12.0...rc` compare](https://github.com/home-assistant/core/compare/2026.12.0...rc),
+  the [stable](https://version.home-assistant.io/stable.json) and
+  [beta](https://version.home-assistant.io/beta.json) channels,
+  [contributors blog](https://contributors.home-assistant.io/blog/),
+  [HACS](https://github.com/hacs/integration/releases),
+  [Supervisor](https://github.com/home-assistant/supervisor/releases),
+  [Zigbee2MQTT](https://github.com/Koenkk/zigbee2mqtt/releases),
+  Core `2026.12.0`, `2026.11.3` and `dev` `components/matter/api.py`,
+  `matter/manifest.json`, `zwave_js/api.py`, `zwave_js/manifest.json`;
+  [matterjs-server](https://github.com/matter-js/matterjs-server)
+  releases `v1.6.0` and `v1.6.1`, `CHANGELOG.md`, `docs/websockets_api.md`,
+  `docs/websocket-api-schema-changelog.md` and the Python client
+  (`client.py`, `connection.py`, `errors.py`) at `v1.6.1`;
+  [home-assistant/addons](https://github.com/home-assistant/addons)
+  `matter_server` and `zwave_js` config and changelogs;
+  [zwave-js-server-python `0.75.0`](https://github.com/home-assistant-libs/zwave-js-server-python/releases/tag/0.75.0)
+  (`const/__init__.py`, `model/controller/__init__.py`),
+  [zwave-js-server `3.12.0`](https://github.com/zwave-js/zwave-js-server/releases/tag/3.12.0),
+  zwave-js `CHANGELOG.md` (`15.32.0` to `15.32.4`), PR #9449 and
+  `packages/core/src/qr/parse.ts` and `utils.ts` at `v15.32.3`; Core PRs
+  #196511 and #194231; repo files `cli/radio_codes.go`, `cli/zwave_qr.go`,
+  `cli/relay_write.go`, `cli/relay_raw_allow.go`, `nova/src/ha/ws-client.ts`
+  and `skills/integration-setup/pairing-codes.md` at
+  `origin/release/0.41` (`1ce2a3f7`). The developers.home-assistant.io feed
+  is the same contributors feed (as on 2026-12-05).
+- Next screen: on the first `2026.12.x` patch (`2026.12.1` is on `rc`) or
+  the first `2027.1` beta; re-check `matter/commission` and
+  `zwave_js/provision_smart_start_node` in `api.py`, the
+  `matter-python-client` pin once a Matter Server app carries server
+  `1.6.x`, the Z-Wave JS app carrying zwave-js `15.32.4` (then decide on
+  the tolerance in `parseSmartStartQR`), and the `reason` the matterjs
+  server sends, in case Home Assistant starts forwarding it.
