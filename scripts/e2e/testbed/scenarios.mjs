@@ -165,6 +165,7 @@ function context(row) {
       t.check(/^p_[0-9a-f]{12}$/.test(id ?? ""), `no plan id (${plan.status ?? "-"})`);
       if (!answer) return { plan };
       if (tier !== "ordinary") row.asks++;
+      if (tier === "typed") phoneAsks++;
       if (tier === "preview" && answer === "no") return { plan };
       let tapped, early = ""; // early: what held() found while the question was open (the tap still goes out, so the apply ends)
       if (tier === "typed") {
@@ -190,6 +191,11 @@ const wanted = process.argv.slice(2);
 const files = readdirSync(join(HERE, "scenarios")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
 const areas = wanted.length ? wanted : files;
 const rows = [];
+// The bed phone takes 10 asks an hour (nova/src/http/gate-owners.ts), its
+// link one of them, and an area up to 4: past this many typed asks the next
+// area starts on a fresh Relay and link.
+const PHONE_ASK_BUDGET = 5;
+let phoneAsks = 0;
 let crashed = "", secrets = [read("relay-token"), LLAT];
 const redact = (text) => secrets.reduce((s, secret) => s.split(secret).join("<secret>"), String(text));
 try {
@@ -211,6 +217,12 @@ try {
   await resetPushes();
   await link("ios");
   for (const [area, list] of suites) {
+    if (phoneAsks >= PHONE_ASK_BUDGET) {
+      await fixture();
+      await resetPushes();
+      await link("ios");
+      phoneAsks = 0;
+    }
     for (const scenario of list) {
       const row = { area, name: scenario.name, pass: false, wrong_tier: false, tiers: [], asks: 0, ms: 0, detail: "" };
       const started = Date.now(), phoneBefore = phoneFailures();
