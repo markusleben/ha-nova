@@ -4,6 +4,18 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [Relay 0.13.40] - 2026-12-06
+
+### Changed
+- Chat apps get HA NOVA 0.41.0: add a Matter device another app already controls by its pairing code, and a Z-Wave device by its SmartStart QR code, from the chat. Codes, QR text, and DSKs never appear in answers.
+- This App's safety check rates the two new requests (`matter/commission` on the network only, `zwave_js/provision_smart_start_node`) with HA NOVA 0.41's rules: a preview, or a person's OK when the home has an enabled automation, or a script, that can unlock, open, or disarm something, or when that can't be checked.
+- It rates closing a Zigbee2MQTT network with HA NOVA 0.41's rules too: only what the close really sets off counts, as for an everyday light change, plus the exact topics the close publishes.
+- The Relay waits up to 120 seconds for `matter/commission`, which can take that long while the Matter server looks for the device; every other request keeps its usual wait.
+
+### Upgrade notes
+- Computers on HA NOVA 0.41.0 ask you to update this App. Update this App first, then each computer.
+- Going back to App 0.13.39: its safety check doesn't know the Matter and Z-Wave requests and refuses them with nothing sent, and it may hold a Zigbee2MQTT close for a person's OK (stricter, never looser). Everything else keeps working.
+
 ## [Relay 0.13.39] - 2026-12-05
 
 ### Changed
