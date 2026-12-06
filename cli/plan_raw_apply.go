@@ -145,6 +145,11 @@ func executeRaw(paths runtimePaths, s *relaySession, env *verbEnvelope, items []
 		sent = true
 		data, werr := s.sendWrite(item.Endpoint, body)
 		status, why := rawSent(item.Endpoint, body, data, werr)
+		wsType := pairingType(item.Endpoint, payload)
+		adds, unsure := wsType != "", ""
+		if adds {
+			status, why, unsure = pairingOutcome(wsType, status, werr)
+		}
 		settleNamesUndo(paths, s, env, namesUndo, status)
 		if status != "done" && snapshot {
 			next := "Tell the user there is no copy. They choose: prune the snapshot store, take a full backup (ha-nova:backup), or go on without a copy: then apply again with --no-snapshot."
@@ -160,6 +165,10 @@ func executeRaw(paths runtimePaths, s *relaySession, env *verbEnvelope, items []
 		}
 		if status != "done" {
 			err := stop(i, status, why)
+			if adds && status == "unknown" {
+				env.Say = unsure
+				env.Error.Next = "Never apply this plan again. Watch for the new device as pairing-codes.md says; if none appears, tell the user it wasn't added and offer one more try with a new plan."
+			}
 			if failure := (*verbFailure)(nil); errors.As(werr, &failure) && gateChatPart[failure.next] != "" && errors.Is(werr, errNothingSent) {
 				env.Error.Next = failure.next // a chat app's own words: planning it again the same way meets the same refusal (gate_client.go)
 				if countStatus(rawApplyResult{Items: result.Items[copies:]}, "done") > 0 {
@@ -182,7 +191,9 @@ func executeRaw(paths runtimePaths, s *relaySession, env *verbEnvelope, items []
 			}
 		}
 		out := add(i, "done", "")
-		out.Response = rawResponse(item.Endpoint, data)
+		if !adds { // Home Assistant's answer to an added device can repeat its code
+			out.Response = rawResponse(item.Endpoint, data)
+		}
 		if target, _ := payload["path"].(string); item.Endpoint == "core" {
 			method, _ := payload["method"].(string)
 			flow, asks, unkept := flowAnswered(paths, method, target, data)

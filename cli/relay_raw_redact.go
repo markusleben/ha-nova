@@ -83,7 +83,7 @@ func mayHoldSecret(body []byte, nonces bool) bool {
 		lower := bytes.ToLower(body[start:min(len(body), start+window+overlap)])
 		has := func(word string) bool { return bytes.Contains(lower, []byte(word)) }
 		if has("mobile_app") || has("ios.notification") || nonces && has("hanova_") || has("default_code") ||
-			has("create_backup") || has("active_dataset_tlvs") || has("data_schema") || has("discovery_data") ||
+			has("create_backup") || has("active_dataset_tlvs") || has("dsk") || has("provision_") || has("data_schema") || has("discovery_data") ||
 			has(`/config"`) || has(`"camera.`) || has(`"image.`) || has("access_token") ||
 			has(`\u`) || nonces && has("oken") { // an escaped key spells none of these
 			return true
@@ -250,6 +250,9 @@ func redactValue(v any, nonces bool) (any, bool) {
 		if nonces && strings.Contains(t, "HANOVA_") {
 			return phoneSecretHidden, true
 		}
+		if dsk, placeholder := strings.CutPrefix(t, "provision_"); placeholder && dskPattern.MatchString(dsk) { // a SmartStart placeholder device's identifier (radio_codes.go)
+			return "provision_" + secretHidden, true
+		}
 		if hidden, did := hideStreamTokenText(t); nonces && did {
 			return hidden, true
 		}
@@ -301,6 +304,7 @@ func redactObject(t map[string]any, nonces bool) bool {
 		}
 	}
 	changed = hideSet(t, "default_code") || changed
+	changed = hideSet(t, "dsk") || changed // a Z-Wave device's key: whoever holds it can add the device
 	changed = hideSet(t, "active_dataset_tlvs") || changed
 	if backup := jsonFields(t["create_backup"]); backup != nil {
 		changed = hideSet(backup, "password") || changed

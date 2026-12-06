@@ -19,6 +19,10 @@ import (
 
 var relayWriteTimeout = 30 * time.Second
 
+// matterCommissionWait: the Relay waits up to 120 s for matter/commission
+// (nova/src/ha/ws-client.ts), so a write of it waits a little longer.
+var matterCommissionWait = 150 * time.Second
+
 var (
 	servicePathPattern  = regexp.MustCompile(`^/api/services/[a-z0-9_]+/[a-z0-9_]+(\?return_response)?$`)
 	configPathPattern   = regexp.MustCompile(`^/api/config/(automation|script)/config/[A-Za-z0-9_-]+$`)
@@ -180,7 +184,11 @@ func (s *relaySession) sendWriteOnce(endpoint string, body []byte, grant string)
 	if grant != "" && planAsks.Err() != nil { // stopped after the person approved: nothing goes out
 		return nil, errors.New("HA NOVA was stopped before it sent the approved change")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), relayWriteTimeout)
+	timeout := relayWriteTimeout
+	if payload, ok := decodeObject(body); ok && pairingType(endpoint, payload) == matterCommission {
+		timeout = matterCommissionWait
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	req, err := newRelayRequest(ctx, s.transport, endpoint, body)
 	if err != nil {
@@ -225,7 +233,9 @@ func (s *relaySession) sendWriteOnce(endpoint string, body []byte, grant string)
 		rejectedByHA := endpoint == "ws" && envelope.Error.Code == "UPSTREAM_WS_COMMAND_ERROR"
 		// The Relay's safety check refused it before forwarding (503 GATE_UNAVAILABLE too).
 		if resp.StatusCode >= http.StatusInternalServerError && !rejectedByHA && !gateRefusal(envelope.Error.Code) { // upstream error or timeout: it may have run
-			return nil, relayHTTPOutcomeUnknownError(resp.StatusCode)
+			unknown := relayHTTPOutcomeUnknownError(resp.StatusCode).(*relayOutcomeUnknownError)
+			unknown.code = envelope.Error.Code
+			return nil, unknown
 		}
 		return nil, &relayCallError{endpoint: endpoint, status: resp.StatusCode, code: envelope.Error.Code, message: envelope.Error.Message}
 	}

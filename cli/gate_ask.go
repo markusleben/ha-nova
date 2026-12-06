@@ -72,8 +72,11 @@ func gatePrepareAsk(paths runtimePaths, device string, requests []gateAskRequest
 			typed = append(typed, i)
 		}
 	}
-	if len(requests) > 1 && slices.ContainsFunc(requests, func(r gateAskRequest) bool { return rawAccessTarget(r.Endpoint, r.Body).warning != "" }) {
-		ask.Verdict = gateRefuse // the Marketplace warning is approved on its own (marketplace_raw.go)
+	if len(requests) > 1 && slices.ContainsFunc(requests, func(r gateAskRequest) bool {
+		payload, _ := decodeObject(r.Body)
+		return rawAccessTarget(r.Endpoint, r.Body).warning != "" || pairingType(r.Endpoint, payload) != ""
+	}) {
+		ask.Verdict = gateRefuse // the Marketplace warning, and a device added by its code (radio_codes.go), are approved on their own
 	}
 	if ask.Verdict != gateTyped {
 		return ask, nil
