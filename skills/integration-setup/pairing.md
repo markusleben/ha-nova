@@ -1,6 +1,6 @@
 # Zigbee Pairing (ZHA, Zigbee2MQTT)
 
-Canonical path: `../integration-setup/pairing.md`. Read from `SKILL.md` → Add a Device for a new Zigbee device. Z-Wave and Matter are not paired by HA NOVA yet: Settings > Connectivity > Z-Wave or Matter > Add device (Matter: the Home Assistant phone app near the device).
+Canonical path: `../integration-setup/pairing.md`. Read from `SKILL.md` → Add a Device for a new Zigbee device. Matter by code and Z-Wave SmartStart: `pairing-codes.md`.
 
 One window per request, never longer than 254 seconds, never chained or "always open". Install codes and QR codes: the Home Assistant UI (the CLI refuses them).
 

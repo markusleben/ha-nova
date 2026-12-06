@@ -82,6 +82,7 @@ jobs:
           TESTBED_HA_IMAGE: homeassistant/home-assistant:${{ steps.versions.outputs.stable }}
           TESTBED_PHONE: "1"
           TESTBED_FILES: "1"
+          TESTBED_RADIO: "1"
           SCENARIO_REPORT: ${{ runner.temp }}/scenario-eval.json
         run: |
           set -o pipefail
