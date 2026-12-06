@@ -303,11 +303,17 @@ func pairingAnswer(response []byte) []byte {
 	if json.Unmarshal(response, &envelope) == nil && envelope.OK {
 		return []byte(`{"ok":true,"data":null}`)
 	}
-	code, _ := json.Marshal(envelope.Error.Code)
 	message := "Home Assistant did not add the device; its own message is not shown, as it can repeat the code"
 	if envelope.Error.Code == "UPSTREAM_WS_TIMEOUT" {
 		message = "the Relay stopped waiting; Home Assistant may still be adding the device"
 	}
-	text, _ := json.Marshal(message)
-	return []byte(`{"ok":false,"error":{"code":` + string(code) + `,"message":` + string(text) + `}}`)
+	type failure struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	answer, _ := json.Marshal(struct {
+		OK    bool    `json:"ok"`
+		Error failure `json:"error"`
+	}{false, failure{envelope.Error.Code, message}})
+	return answer
 }

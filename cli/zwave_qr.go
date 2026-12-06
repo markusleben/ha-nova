@@ -29,7 +29,7 @@ func parseSmartStartQR(text string) (map[string]any, error) {
 		if at+length > len(s) {
 			return 0, false
 		}
-		n, err := strconv.ParseUint(s[at:at+length], 10, 32)
+		n, err := strconv.ParseUint(s[at:at+length], 10, 16) // every field is at most 0xffff
 		return n, err == nil && n <= limit
 	}
 	version, _ := number(qr, 2, 2, 99)
