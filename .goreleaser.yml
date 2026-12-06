@@ -78,21 +78,21 @@ release:
 
     ## New Features
 
-    - **Close Zigbee pairing early without an extra OK.** Say "close it" while it is open, and it closes at once. It still asks if closing could set off an unlock, an opening, or a disarm, or if HA NOVA can't check that.
-    - **Shorter previews.** A long list of reasons now shows at most 8, led by the ones that decided whether HA NOVA asks, plus a count per kind. `--all-reasons` shows every one.
+    - **Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat.** One preview, or your OK if an automation or script could unlock, open, or disarm. Then HA NOVA names it and puts it in a room.
+    - **The Matter device works with another app first.** Share it from that app, or turn on its pairing mode, then give HA NOVA the code. For Z-Wave, paste the QR text and power the device on near the hub.
+    - **Codes, QR text, and Z-Wave DSKs never appear in HA NOVA's answers.** Home Assistant's own error text is replaced too, because it can repeat the code.
+    - **Some pairing stays in the Home Assistant UI:** a brand-new Matter device over Bluetooth, classic Z-Wave inclusion, an S2 PIN, Z-Wave Long Range, cancelling SmartStart, and removing a failed Z-Wave device.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **Update the NOVA App, or closing pairing may still ask for your OK.** An older App can hold the close until you confirm it, so it never runs with less than before.
-    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. HA NOVA reminds you once in the chat.
+    - **Update the NOVA App, or adding Matter and Z-Wave devices is refused and closing Zigbee2MQTT pairing may still ask.** An older App never runs them with less checking than before.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 
     ## Bug Fixes
 
-    - **Dropped reads are retried one at a time.** When several reads get no answer at once, for example after an App update, HA NOVA retries them one after another, so they rarely end in "the Relay could not be reached".
-    - **When ChatGPT on a phone doesn't allow a step, the assistant says so.** It no longer claims that ChatGPT on a phone can't make changes. For a blocked automation or script delete, it links that list in Home Assistant.
+    - **Closing Zigbee2MQTT pairing no longer asks in homes with many automations.** It now checks what the close really sets off, like an everyday light change, and still asks if that could unlock, open, or disarm.
 
     Stable install commands are release-pinned for this tag.
 
