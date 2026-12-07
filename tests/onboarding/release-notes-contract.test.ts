@@ -39,7 +39,7 @@ describe("release notes contract", () => {
     expect(goreleaser).not.toContain("winget");
   });
 
-  it("keeps v0.41.0 release-facing wording aligned to the shipped stack", () => {
+  it("keeps v0.42.0 release-facing wording aligned to the shipped stack", () => {
     const relayVersion = /^version:\s*"([^"]+)"\s*$/m.exec(readFileSync("nova/config.yaml", "utf8"))?.[1] ?? "";
     // Any App version the notes name is the App in nova/config.yaml: the App promote PR's `npm run bump -- --relay` sets both.
     const notedApps = [...(stableNotes ?? "").matchAll(/NOVA (?:Relay |App to )(\d+\.\d+\.\d+)/g)];
@@ -51,20 +51,21 @@ describe("release notes contract", () => {
     expect(stableNotes).toMatch(/^\*\*Update the NOVA App to \d+\.\d+\.\d+\.\*\* Much of this release runs in the App, so update it and HA NOVA on every computer together\./);
     expect(stableNotes).toContain("Settings > Apps > NOVA Relay > Update");
     expect(stableNotes).toContain("Then run `ha-nova update` on each computer.");
-    // 0.41 changes no tool text or instructions, so the tools version stays and ChatGPT needs no Refresh.
-    expect(stableNotes).not.toContain("Refresh it once");
+    // 0.42 adds the ha_status tool, so the tools version changes and ChatGPT shows its one-time Refresh hint (#1368).
+    expect(stableNotes).toContain("**Using HA NOVA in ChatGPT? Refresh it once after the App update.**");
     // The update notice's headline is the first New Features bullet, so it names what is new in this release.
-    expect(stableNotes).toMatch(/## New Features\s+- \*\*Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat\.\*\* Check the preview/);
+    expect(stableNotes).toMatch(/## New Features\s+- \*\*Live cards in Claude: watch a phone confirmation finish and confirm previews with one button\.\*\* A card under the answer shows the preview/);
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
-    // 0.41: what stays in the Home Assistant UI, and the codes never shown (#1374, #1375).
-    expect(stableNotes).toContain("**Some pairing stays in the Home Assistant UI:** a brand-new Matter device over Bluetooth, classic Z-Wave inclusion, an S2 PIN, Z-Wave Long Range, cancelling SmartStart, and removing a failed Z-Wave device.");
-    expect(stableNotes).toContain("**Codes, QR text, and Z-Wave DSKs never appear in HA NOVA's answers.**");
-    // 0.41: an older App refuses both new requests and may still rate the close typed, which fails safe (#1373, #1374).
-    expect(stableNotes).toContain("**Update the NOVA App, or adding Matter and Z-Wave devices is refused and closing Zigbee2MQTT pairing may still ask.**");
-    // Fix: the Zigbee2MQTT close counts consumers like an ordinary light change plus the exact close topics (#1373).
-    expect(stableNotes).toContain("**Closing Zigbee2MQTT pairing no longer asks in homes with many automations.**");
+    // 0.42: cards in Claude (#1369, #1370); the hosts phase 0 checked: claude.ai and the Claude phone app draw them, the desktop app's chat doesn't (#1380).
+    expect(stableNotes).toContain("**The card's checks and its button run without another question.**");
+    expect(stableNotes).toContain("**Cards show on claude.ai and in the Claude phone app.** The chat in the Claude desktop app shows the same answers as text.");
+    expect(stableNotes).toContain("**Claude may ask once before HA NOVA checks a change.**");
+    // 0.42: an older App refuses the unknown ha_status, so a card falls back and nothing is applied again (docs/work/mcp-apps.md).
+    expect(stableNotes).toContain("**Going back to NOVA App 0.13.40 turns the cards off.**");
+    // The 0.31 Mac bullet stays first; the cards bullets follow it.
+    expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\?[^\n]*\n\s+- \*\*Cards show on claude\.ai/);
     // Earlier releases' standing trade-offs live in the update guide, not the notes, and the notes link it.
     expect(stableNotes).toContain("docs/reference/update-guide.md#updating-from-an-older-version");
     expect(updateGuide).toContain("## Updating From an Older Version");
@@ -112,6 +113,8 @@ describe("release notes contract", () => {
     expect(readme).toContain('*"Rename all bedroom lights to one naming scheme"*');
     // 0.39: Zigbee pairing from chat (#1349, #1351, #1352).
     expect(readme).toContain('*"Pair my new Zigbee bulb"* | With ZHA or Zigbee2MQTT');
+    // 0.42: cards in Claude, and where they don't show (#1369, #1370, #1380).
+    expect(readme).toContain("**Cards in Claude.** On claude.ai and in the Claude phone app");
     // 0.41: Matter by pairing code and Z-Wave by SmartStart (#1374, #1375).
     expect(readme).toContain('*"Add my Matter plug, here\'s its pairing code"* | Adds a Matter device that another app already controls');
     // 0.37: one confirmation for a whole repair or setup dialog (#1325).
