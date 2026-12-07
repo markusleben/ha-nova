@@ -1,5 +1,5 @@
 {
-  "skill_version": "0.41.0",
+  "skill_version": "0.42.0",
   "min_relay_version": "0.13.40",
   "cloud_remote_enabled": true,
   "cloud_remote_platforms": [

@@ -78,21 +78,18 @@ release:
 
     ## New Features
 
-    - **Add Matter devices by pairing code and Z-Wave devices by SmartStart QR from chat.** Check the preview and say yes; it asks for your OK when it could set off an unlock, opening, or disarm. Then it can name the device.
-    - **The Matter device works with another app first.** Share it from that app, or turn on its pairing mode, then give HA NOVA the code. For Z-Wave, paste the QR text and power the device on near the hub.
-    - **Codes, QR text, and Z-Wave DSKs never appear in HA NOVA's answers.** Your chat app does see what you type, so pairing in Home Assistant works too. Home Assistant's own pairing errors are replaced.
-    - **Some pairing stays in the Home Assistant UI:** a brand-new Matter device over Bluetooth, classic Z-Wave inclusion, an S2 PIN, Z-Wave Long Range, cancelling SmartStart, and removing a failed Z-Wave device.
+    - **Live cards in Claude: watch a phone confirmation finish and confirm previews with one button.** A card under the answer shows the preview with a button named for the action, or follows your phone's ask to the end.
+    - **The card's checks and its button run without another question.** Only previews you would OK in the chat get a button; unlocks and deletes still need your phone or code. "Show a fresh preview" asks in Claude first.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
-    - **Update the NOVA App, or adding Matter and Z-Wave devices is refused and closing Zigbee2MQTT pairing may still ask.** An older App never runs them with less checking than before.
+    - **Cards show on claude.ai and in the Claude phone app.** The chat in the Claude desktop app shows the same answers as text.
+    - **Claude may ask once before HA NOVA checks a change.** That is the new "Check a change" tool; allow it like the others.
+    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. HA NOVA may remind you once in the chat.
+    - **Going back to NOVA App 0.13.40 turns the cards off.** New answers come as text, and one preview never runs twice. A card still open may not show how a change ended: check Home Assistant before you ask again.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
-
-    ## Bug Fixes
-
-    - **Closing Zigbee2MQTT pairing no longer asks in homes with many automations.** It checks what the close sets off, like a light change, and asks only if that could unlock, open, or disarm, or if it can't finish checking.
 
     Stable install commands are release-pinned for this tag.
 

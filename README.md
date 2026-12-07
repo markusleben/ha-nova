@@ -189,6 +189,8 @@ Ask about your home and change it from Claude (web, desktop, and phone apps) or 
 
 **Stop Claude from asking before every step.** At first, Claude asks before each step. That's Claude, not HA NOVA. In Claude, open Customize → Connectors → HA NOVA. With a linked phone, set every tool to "Always allow": HA NOVA still shows you a preview before bigger changes, and your phone asks before unlocks, the alarm, and deletes. No phone? Set every tool to "Always allow", except "Run a confirmed change": leave it on "Needs approval", so Claude still asks before each bigger change. The setup page and the NOVA page show the same advice. Claude may ask again after an update. Details: [Stop Claude from asking before every step](docs/reference/chat-apps.md#stop-claude-from-asking-before-every-step).
 
+**Cards in Claude.** On claude.ai and in the Claude phone app, a preview can show as a small card under the answer, with one button named for the action: pressing it is your OK. Unlocks, the alarm, and deletes get no button; they still wait for your phone or a code, and the card follows the ask on your phone and shows how it ended, without typing. The chat in the Claude desktop app shows the same answers as text.
+
 **Good to know:**
 
 - Access belongs to your Home Assistant account, not to a device. Anyone who can use your Claude or ChatGPT account can reach your home through it.
