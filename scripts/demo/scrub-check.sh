@@ -3,17 +3,19 @@
 # scrub-check.sh — privacy gate for a COMPRESSED cast (run after
 # compress-cast.py, which already redacts e-mail addresses byte-level).
 #
-# Exports the cast to plain text (this contains EVERYTHING that ever hit the
-# screen, including content that scrolled away) and greps a denylist with
-# zero tolerance. Any hit blocks the take. Always eyeball the exported text
-# once per selected take — the denylist catches credentials and identity,
-# not judgment calls.
+# Exports the cast to plain text (the final screen plus scrollback) and to
+# its raw output stream with escape codes stripped (everything that was ever
+# drawn, including a permission dialog or spinner line that a later redraw
+# erased), and greps both with a zero-tolerance denylist. Any hit blocks the
+# take. Always eyeball the exported text once per selected take — the
+# denylist catches credentials and identity, not judgment calls.
 #
 # Usage: scrub-check.sh <compressed-cast>
 set -euo pipefail
 
 CAST="${1:?usage: scrub-check.sh <compressed-cast>}"
 TXT="${CAST%.cast}.txt"
+RAW="${CAST%.cast}.raw.txt"
 DEMO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 DENYLIST=(
@@ -38,10 +40,19 @@ else
 fi
 
 asciinema convert -f txt --overwrite "$CAST" "$TXT"
+python3 - "$CAST" "$RAW" <<'PY'
+import json, re, sys
+with open(sys.argv[1]) as f:
+    events = [json.loads(line) for line in list(f)[1:] if line.strip()]
+drawn = "".join(e[2] for e in events if e[1] == "o")
+plain = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[PX^_][^\x1b]*\x1b\\|\x1b[()][0-9A-Za-z]|\x1b.", "", drawn)
+with open(sys.argv[2], "w") as f:
+    f.write(plain)
+PY
 
 fail=0
 for pat in "${DENYLIST[@]}"; do
-  if hits=$(grep -inF "$pat" "$TXT"); then
+  if hits=$(grep -inF "$pat" "$TXT" "$RAW"); then
     echo "DENYLIST HIT [$pat]:" >&2
     echo "$hits" | head -5 >&2
     fail=1
@@ -50,7 +61,7 @@ done
 
 # Token-level, not line-level: a line holding both the allowed redacted
 # address and a second leaked address must still fail.
-if hits=$(grep -oinE "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" "$TXT" | grep -ivF "demo@example.com"); then
+if hits=$(grep -oinE "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" "$TXT" "$RAW" | grep -ivF "demo@example.com"); then
   echo "E-MAIL LEAK (redaction failed):" >&2
   echo "$hits" | head -5 >&2
   fail=1
