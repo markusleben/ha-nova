@@ -29,10 +29,7 @@ main { max-width: 560px; padding: 16px; }
 .badge { margin: 0 0 2px; font-size: var(--font-text-sm-size, 14px); font-weight: 600; color: var(--accent); }
 h1 { margin: 0; font-size: var(--font-text-lg-size, 18px); line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; text-wrap: balance; }
 h1.bad { color: var(--bad); }
-h1.good::before {
-  content: ""; display: inline-block; width: 0.5em; height: 0.9em; margin: 0 0.55em 0.12em 0.15em;
-  border: solid var(--good); border-width: 0 0.15em 0.15em 0; transform: rotate(45deg); vertical-align: middle;
-}
+.check { width: 0.95em; height: 0.95em; margin-right: 0.3em; vertical-align: -0.14em; color: var(--good); }
 p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .muted { color: var(--muted); font-size: var(--font-text-sm-size, 15px); }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 2px; }
@@ -289,9 +286,27 @@ button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
     }, () => follow(NaN, after(null)));
   }
 
+  // check: the done mark, drawn so it sits on the title's text like a glyph.
+  function check() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "2 2 12 12");
+    svg.setAttribute("class", "check");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", "M3 8.4l3.1 3.1L13 4.6");
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    svg.append(path);
+    return svg;
+  }
   function outcome(o) {
     const kind = str(o.kind);
-    const h = el("h1", str(o.title), kind === "not_done" ? "bad" : kind === "done" || kind === "already_done" ? "good" : "");
+    const h = el("h1", "", kind === "not_done" ? "bad" : "");
+    if (kind === "done" || kind === "already_done") h.append(check());
+    h.append(str(o.title));
     draw("outcome", h, goalLine(), el("p", str(o.line), "muted"));
   }
 

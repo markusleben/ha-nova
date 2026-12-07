@@ -43,7 +43,7 @@ In Claude, open Customize → Connectors ("Anpassungen → Konnektoren") and cho
 
 Claude may ask again after an HA NOVA update, or now and then in a new chat. That comes from Claude: choose "Always allow" again.
 
-When Claude asks whether HA NOVA may show its cards (a small box under the answer with a preview and its button, or one that follows a change on your phone), choose "Always allow". If you say no, the chat works as before, in words only. A card's button is your OK itself, so Claude doesn't ask again for it.
+On claude.ai and in the Claude phone app, HA NOVA can show cards: a small box under the answer with a preview and its button, or one that follows a change on your phone. If Claude asks whether HA NOVA may show them, choose "Always allow"; if you say no, the chat works as before, in words only. What a card checks and its button run without another question: the button is your OK itself. "Show a fresh preview" on a card first asks you in Claude whether HA NOVA may send that message; allow it once ("Einmal erlauben"). The chat in the Claude desktop app shows no cards; it shows the same answers as text.
 
 ## Connect ChatGPT (on a computer)
 
