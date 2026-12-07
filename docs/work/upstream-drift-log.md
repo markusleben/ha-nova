@@ -961,3 +961,76 @@ standing recheck stay here.
   `1.6.x`, the Z-Wave JS app carrying zwave-js `15.32.4` (then decide on
   the tolerance in `parseSmartStartQR`), and the `reason` the matterjs
   server sends, in case Home Assistant starts forwarding it.
+
+## 2026-12-07 — pre-release screen (v0.42.0 cycle): HA 2026.12.0 stable + contributors blog + HACS + Supervisor + Zigbee2MQTT + MCP Apps extension + MCP spec
+
+- Window screened: everything after 2026-12-06. Core: no release after
+  `2026.12.0` (2026-12-02); the stable and beta channels still list Core
+  `2026.12.0` and Supervisor `2026.12.0` (beta only moves HAOS to
+  `18.5.rc1`, which no pinned surface touches). `rc` is unchanged from
+  2026-12-06 (34 commits ahead of the `2026.12.0` tag, "Bump version to
+  2026.12.1", no tag), and there is no `2027.1` beta. HACS: newest is still
+  `2.0.5`. Supervisor: newest is still `2026.12.0`. Zigbee2MQTT: newest is
+  still `2.14.4` (2026-12-01). Matter server and Z-Wave JS: no release
+  beyond the 2026-12-06 pins. No new hit on any WS/REST surface pinned in
+  `skills/**/*.md` or in the CLI/Relay.
+- The 0.42 train (`origin/release/0.41..origin/release/0.42`, head
+  `56dd5ac0`: #1368 `ha_status` and card fields, #1369 status card, #1370
+  plan card, #1380) adds no Home Assistant route. The card is a
+  bridge-side MCP surface: `cli/mcp_app.go` serves one `ui://ha-nova/view-<hash>.html`
+  resource with mime `text/html;profile=mcp-app` and links `ha_plan` and
+  `ha_apply` to it through `_meta.ui.resourceUri` plus the flat
+  `_meta["ui/resourceUri"]`. `ha_status` is a read (`mcpLocklessTools`,
+  `cli/mcp_tools.go:147`). The view (`cli/mcpapp/view.html`) speaks
+  `ui/initialize` (`protocolVersion: "2026-01-26"`), `ui/message`,
+  `ui/notifications/*`, `ui/resource-teardown` and `tools/call` for
+  `ha_apply` and `ha_status`.
+- MCP Apps extension (`modelcontextprotocol/ext-apps`): newest release is
+  still `v2.1.0` (2026-11-10); the only commit on `main` since 2026-11-18
+  is `87bcdc8` (2026-11-25, Zod locale tree shaking in browser bundles; no
+  spec text). `specification/` holds `2026-01-26` (stable) and `draft`; the
+  last spec commit is 2026-11-04 (#717, relaxes the double sandboxed iframe
+  requirement for hosts). Draft against stable, on the pinned fields:
+  - `ui://` scheme, `text/html;profile=mcp-app` (MUST) and
+    `_meta.ui.resourceUri`: unchanged.
+  - Flat `_meta["ui/resourceUri"]`: marked deprecated ("will be removed
+    before GA") in stable and in draft alike; the code sends both forms, so
+    a future removal costs nothing. Fail-safe: a host reading either form
+    finds the card; a host reading neither shows today's text.
+  - Draft adds `UIResourceMeta` (CSP, permissions, domain, prefersBorder) on
+    `resources/list` entries or `resources/read` content items; the
+    content item wins. The card sets none, which keeps the host's default
+    (no external domains), matching a view that loads nothing remote. A host
+    that starts requiring one fails closed (no card, text stays).
+  - `tools/call` from a view: the host must reject tools whose `visibility`
+    lacks `"app"`; the default is `["model","app"]` and `cli/*.go` sets no
+    `visibility`, so `ha_apply` and `ha_status` stay callable.
+- MCP spec (`modelcontextprotocol/modelcontextprotocol`): newest release
+  tag is `2026-07-28` (published 2026-07-28; RC 2026-05-29); commits since
+  2026-11-18 are docs, governance and the Events extension registration
+  (SEP-3415, 2026-11-19/20), no change to the `2025-11-25`, `2025-06-18`
+  or `2024-11-05` revisions `cli/mcp_server.go:37` serves, to the modern
+  `_meta io.modelcontextprotocol/protocolVersion` path
+  (`cli/mcp_serve_modern.go:36`), or to `resources/read` and `tools/call`.
+  SEP-3415 (Events) is not used by the bridge.
+- Nothing needs an issue or blocks the release.
+- Source checked: [Core releases](https://api.github.com/repos/home-assistant/core/releases?per_page=4),
+  [tags](https://api.github.com/repos/home-assistant/core/tags) and the
+  [`2026.12.0...rc` compare](https://github.com/home-assistant/core/compare/2026.12.0...rc),
+  the [stable](https://version.home-assistant.io/stable.json) and
+  [beta](https://version.home-assistant.io/beta.json) channels,
+  [HACS](https://github.com/hacs/integration/releases),
+  [Supervisor](https://github.com/home-assistant/supervisor/releases),
+  [Zigbee2MQTT](https://github.com/Koenkk/zigbee2mqtt/releases),
+  [ext-apps releases](https://github.com/modelcontextprotocol/ext-apps/releases),
+  [commits](https://github.com/modelcontextprotocol/ext-apps/commits/main) and
+  `specification/2026-01-26/apps.mdx` against `specification/draft/apps.mdx`,
+  [MCP spec releases](https://github.com/modelcontextprotocol/modelcontextprotocol/releases)
+  and [commits](https://github.com/modelcontextprotocol/modelcontextprotocol/commits/main);
+  repo files `cli/mcp_app.go`, `cli/mcpapp/view.html`, `cli/mcp_server.go`,
+  `cli/mcp_serve_modern.go` and `docs/work/mcp-apps.md` at
+  `origin/release/0.42` (`56dd5ac0`).
+- Next screen: on the first `2026.12.x` patch (`2026.12.1` is on `rc`) or
+  the first `2027.1` beta; for the card, on the next ext-apps release or
+  when the draft spec becomes stable (removal of the flat
+  `_meta["ui/resourceUri"]`, required `UIResourceMeta`).

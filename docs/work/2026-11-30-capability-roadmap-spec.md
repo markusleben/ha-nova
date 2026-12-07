@@ -25,7 +25,7 @@ Kept out on purpose, with the reason the skills already state: firing events, co
 
 ## Lean guardrails
 
-1. **No new MCP tool** unless `ha_call`, `ha_plan` kind `raw`, `ha_apply`, and `ha_read` cannot carry the request. A new kind or argument on the ten tools comes first; a new tool needs a written reason in its spec and a change to `TestMCPToolTextStable`.
+1. **No new MCP tool** unless `ha_call`, `ha_plan` kind `raw`, `ha_apply`, and `ha_read` cannot carry the request. A new kind or argument on the existing tools comes first; a new tool needs a written reason in its spec and a change to `TestMCPToolTextStable`.
 2. **Breadth goes into skills and tier rules.** A new capability is a tier rule (`cli/tier_rules.go` for calls, `cli/plan_raw_tier.go` for raw writes, pinned by `TestPlanRawTierCoversEveryAllowlistedRequest`), an allowlist row in `cli/relay_raw_allow.go` where it is a raw request, confirmation lines in `cli/confirm_strings.*.json`, and skill text. Nothing else by default.
 3. **The Relay stays dumb.** It forwards WS as passthrough and bounds `collect_events`; the tier lives in the CLI and the App's gate. The ceiling stays 13,600 lines (`scripts/check-docs.sh`), which leaves almost no room today, so every phase below plans zero Relay lines. A phase that turns out to need Relay code removes as many lines first or is redesigned.
 4. **Skill word and route budgets are ratchets** (`tests/skills/skill-word-budget-contract.test.ts`, `route-context-budget-contract.test.ts`). New detail goes into a reference file loaded only on its route (`integration-setup/pairing.md`), registered in the budget contract; a raise needs a reason in the test and the PR.
