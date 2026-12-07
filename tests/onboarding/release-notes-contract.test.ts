@@ -58,11 +58,11 @@ describe("release notes contract", () => {
     // A 0.31 Mac that skipped 0.32 still re-pairs once. From 0.38 the warning is the first What To Watch bullet only (its CLI's JSON action item); the old text headline and the 0.31 agent that repeats it no longer warn before updating, so the first command after the update names the step (0.32 spec §5.1, superseded); cli/release_digest_mac_repair_test.go proves it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\? HA NOVA asks you to pair it again once\.\*\*/);
     expect(stableNotes).not.toMatch(/## New Features[\s\S]*Updating a Mac from 0\.31[\s\S]*## What To Watch/);
-    // 0.42: cards in Claude (#1369, #1370); the hosts phase 0 checked: claude.ai and the Claude phone app draw them, the desktop app's chat doesn't (#1380).
+    // 0.42: cards in Claude (#1369, #1370); the button is only for previews approved in the chat, never for a phone or code ask. Phase 0 saw cards on claude.ai, a phone wait followed in the Claude app, and none in the desktop app's chat (#1380).
     expect(stableNotes).toContain("**The card's checks and its button run without another question.**");
     expect(stableNotes).toContain("**Cards show on claude.ai and in the Claude phone app.** The chat in the Claude desktop app shows the same answers as text.");
     expect(stableNotes).toContain("**Claude may ask once before HA NOVA checks a change.**");
-    // 0.42: an older App refuses the unknown ha_status, so a card falls back and nothing is applied again (docs/work/mcp-apps.md).
+    // 0.42: an older App serves no card and refuses the unknown ha_status; a plan applies at most once (docs/work/mcp-apps.md).
     expect(stableNotes).toContain("**Going back to NOVA App 0.13.40 turns the cards off.**");
     // The 0.31 Mac bullet stays first; the cards bullets follow it.
     expect(stableNotes).toMatch(/## What To Watch\s+- \*\*Updating a Mac from 0\.31\?[^\n]*\n\s+- \*\*Cards show on claude\.ai/);

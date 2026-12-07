@@ -79,15 +79,15 @@ release:
     ## New Features
 
     - **Live cards in Claude: watch a phone confirmation finish and confirm previews with one button.** A card under the answer shows the preview with a button named for the action, or follows your phone's ask to the end.
-    - **The card's checks and its button run without another question.** The button is your OK. "Show a fresh preview" first asks you in Claude to allow it once.
+    - **The card's checks and its button run without another question.** Only previews you would OK in the chat get a button; unlocks and deletes still need your phone or code. "Show a fresh preview" asks in Claude first.
 
     ## What To Watch
 
     - **Updating a Mac from 0.31? HA NOVA asks you to pair it again once.** The first command that needs it names the step: `ha-nova setup`, or `ha-nova setup --server <name>` for another server.
     - **Cards show on claude.ai and in the Claude phone app.** The chat in the Claude desktop app shows the same answers as text.
     - **Claude may ask once before HA NOVA checks a change.** That is the new "Check a change" tool; allow it like the others.
-    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. HA NOVA reminds you once in the chat.
-    - **Going back to NOVA App 0.13.40 turns the cards off.** Answers come as text again, a card still open stops following, and nothing runs twice.
+    - **Using HA NOVA in ChatGPT? Refresh it once after the App update.** Open chatgpt.com/plugins, choose HA NOVA, then Refresh. HA NOVA may remind you once in the chat.
+    - **Going back to NOVA App 0.13.40 turns the cards off.** New answers come as text, and one preview never runs twice. A card still open may not show how a change ended: check Home Assistant before you ask again.
 
     Coming from an older version? The steps that still apply are in the [update guide](https://github.com/markusleben/ha-nova/blob/main/docs/reference/update-guide.md#updating-from-an-older-version).
 
