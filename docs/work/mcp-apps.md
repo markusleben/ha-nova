@@ -253,7 +253,8 @@ Checked from the hosts' own docs, 2026-11-26; "reported" means a community repor
 
 | Host | Shows the card | Notes |
 |---|---|---|
-| Claude on the web and desktop | yes | Asks "Allow / Always allow" before the first card (one line in `chat-apps.md`); calls a card makes run without a prompt; a message from a card may need the person's OK or Send. Desktop documents cards for local servers too, but current builds are reported not to read them (phase 0). |
+| Claude on the web | yes (phase 0, 2026-12-07) | The card drew without an "Allow" prompt on the test account (`chat-apps.md` keeps the line for accounts that ask); the card's own `ha_status`-style follow calls and its `ha_apply`-style button call (20 s) ran without a prompt; a card message (`ui/message`) shows Claude's "Einmal erlauben" / "Ablehnen" sheet first. Heights at 736 px: S4 166, S6 112, S1 418 (4 rows and "Show all"). |
+| Claude desktop app (chat) | no, text only (phase 0) | Connects as client `claude-code` and never reads the `ui://` resource, so the answer stays text. |
 | Claude on iOS and Android | yes | The connector is added on the web or desktop first, as today. No side panel or full screen on phones. |
 | ChatGPT on the web | yes, once MAR-150 is fixed | Keeps tools and cards until the person chooses Refresh. |
 | ChatGPT on a phone | unknown for HA NOVA | Reported bugs hide or stall cards (one whose tool runs after another tool in the same answer, polling paused); checked after MAR-150. |
