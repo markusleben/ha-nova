@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).
 
+## [Relay 0.13.41] - 2026-12-07
+
+### Changed
+- Chat apps get HA NOVA 0.42.0: in Claude, a card under the answer follows a phone confirmation until it ends, and a preview approved in the chat gets one button named for the action. The bridge serves the card and a new read-only tool, `ha_status` ("Check a change"). Unlocks, the alarm, and deletes get no button; they still wait for the phone or a code.
+- Cards show on claude.ai and in the Claude phone app; the Claude desktop app's chat shows the same answers as text.
+
+### Upgrade notes
+- Computers on HA NOVA 0.42.0 ask you to update this App. Update this App first, then each computer.
+- ChatGPT keeps the old tool list until you choose Refresh once (chatgpt.com/plugins → HA NOVA → Refresh); Claude may ask once to allow "Check a change".
+- Going back to App 0.13.40: its bridge serves no card and refuses `ha_status`, so new answers are text and an open card can't show how a change ended. A preview's change is claimed once, so it never runs twice. Everything else keeps working.
+
 ## [Relay 0.13.40] - 2026-12-06
 
 ### Changed
