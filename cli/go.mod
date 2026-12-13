@@ -1,6 +1,6 @@
 module github.com/markusleben/ha-nova/cli
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/brutella/dnssd v1.2.14
