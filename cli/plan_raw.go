@@ -276,7 +276,7 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 		}
 		entry := &result.Items[i]
 		entry.line, entry.goal, entry.more, entry.detail = line.text(lang), line.goal, line.more, line.detail
-		entry.drops = cmp.Or(n.sceneNote(lang, payload), n.helperNote(lang, item.Endpoint, payload))
+		entry.drops = cmp.Or(n.sceneNote(lang, payload), n.helperNote(lang, item.Endpoint, payload), n.flowNote(lang, item.Endpoint, payload))
 		wsType, _ := payload["type"].(string)
 		action, _ := payload["action"].(string)
 		method, _ := payload["method"].(string)

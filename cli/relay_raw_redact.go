@@ -365,6 +365,7 @@ func hideDiscoveryCode(payload string) (string, bool) {
 // serialized data_schema, inside a collapsible section too (HA nests none
 // deeper): a text one, or any value of a field marked secret or a password
 // box (a PIN as a number); a number whose name only says so is a setting.
+// Any other field's address with a password shows without its password.
 func hideFlowSecrets(fields []any) bool {
 	changed := false
 	for _, x := range fields {
@@ -376,7 +377,14 @@ func hideFlowSecrets(fields []any) bool {
 			changed = hideFlowSecrets(section) || changed
 			continue
 		}
-		if !secretFlowField(field) {
+		if !secretFlowField(field) { // an address with a password, whatever the field's name: its password part
+			for _, owner := range []map[string]any{field, jsonFields(field["description"])} {
+				for _, key := range []string{"default", "suggested_value"} {
+					if masked, did := maskURLPasswords(owner[key]); owner != nil && did {
+						owner[key], changed = masked, true
+					}
+				}
+			}
 			continue
 		}
 		marked := field["secret"] == true || jsonFields(jsonFields(field["selector"])["text"])["type"] == "password"

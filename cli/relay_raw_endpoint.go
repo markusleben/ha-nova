@@ -177,6 +177,9 @@ func guardRaw(endpoint string, body []byte, accessTarget func() (refusal, err er
 		return nil, nil, fmt.Errorf("unknown Relay endpoint %q; nothing was sent", endpoint)
 	}
 	if !rawRelayRead(endpoint, body) && holdsHiddenValue(body) { // first: the clearest words for a marker carried back
+		if refusal := flowHiddenValueSent(endpoint, body); refusal != nil {
+			return nil, refusal, nil
+		}
 		return nil, rawRefusal("write", hiddenValueNext), nil
 	}
 	if refusal := checkRawRelayRequest(endpoint, body); refusal != nil {

@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"maps"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,10 +33,13 @@ var rawFlowPath = regexp.MustCompile(`^(/api/(?:config/config_entries/(?:(?:opti
 // needs only when the user's choices show them.
 type rawFlowSecret struct {
 	field, path, shown string
-	optional           bool
+	optional, hidden   bool // hidden: the step sends back a value HA NOVA hid (flowHiddenValueSent)
 }
 
 func (r rawFlowSecret) Error() string {
+	if r.hidden {
+		return rawRefusal("flow step that sends "+strconv.Quote(r.field)+" back with a value HA NOVA hid", "sending it would replace the stored password or key; the user finishes it in Home Assistant ("+r.place()+")").Error()
+	}
 	return rawRefusal("flow step that sets "+strconv.Quote(r.field)+" (a password or other secret)", "secrets don't belong in a chat; the user finishes it in Home Assistant ("+r.place()+")").Error()
 }
 
@@ -55,6 +57,10 @@ func (r rawFlowSecret) place() string {
 func (r rawFlowSecret) next() string {
 	ui := "tell them to complete that step in Home Assistant under " + r.place() +
 		". If you started this flow, cancel it with a plan (core DELETE " + r.path + ") so they start it there; leave one Home Assistant started (a discovered device, a reauthentication) or the user opened as it is: it waits there for them."
+	if r.hidden {
+		return "The setup isn't finished: the step sends " + r.field + " back with a value HA NOVA hid (a stored password or key, or the password in a stored address), and sending it would replace the real one; secrets don't belong in a chat: never ask the user for " + r.field + " here. " +
+			strings.ToUpper(ui[:1]) + ui[1:] + " Only if they want that stored value cleared: plan the step again without " + r.field + "."
+	}
 	if !r.optional {
 		return "The setup isn't finished: its next step needs " + r.field + ", a password or other secret, and secrets don't belong in a chat: never ask the user for " + r.field + " here. " +
 			strings.ToUpper(ui[:1]) + ui[1:]
@@ -101,14 +107,7 @@ func secretFlowValue(key string, value any) bool {
 	name := strings.ToLower(key)
 	switch value := value.(type) {
 	case string:
-		text := strings.TrimSpace(strings.TrimLeftFunc(urlDropped.Replace(value), func(r rune) bool { return r <= ' ' })) // as urlsplit reads it
-		password := secretURLCutPassword.MatchString(text)
-		if u, err := url.Parse(text); err != nil {
-			password = password || secretURLPassword.MatchString(text) // one Go can't parse: mqtt://u:p#ss@broker
-		} else if !password {
-			_, password = u.User.Password() // rtsp://admin:hunter2@camera, whatever the field's name
-		}
-		return value != "" && (password || secretFlowField(map[string]any{"name": key}))
+		return value != "" && (urlHoldsPassword(value) || secretFlowField(map[string]any{"name": key}))
 	case json.Number: // a token or PSK is never a number
 		return secretFlowNames[name] || strings.Contains(name, "password") || strings.Contains(name, "passphrase") ||
 			slices.ContainsFunc(secretFlowSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
@@ -170,26 +169,37 @@ var (
 // flowIDPattern: a flow id as Home Assistant makes it, safe as a file name.
 var flowIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-// readFlowForm: the paths of a flow's secret fields in its newest file (a
-// section's name, then the field's); none without a file or with one
-// holding null; an unreadable file is an error.
-func readFlowForm(paths runtimePaths, flowID string) ([][]string, error) {
+// flowForm: what a flow's newest file keeps of its last form, each field
+// by its path (a section's name, then the field's): its secret fields, and
+// those whose current value HA NOVA hid and only the form held
+// (formHiddenFields).
+type flowForm struct {
+	Secrets [][]string `json:"secrets"`
+	Hidden  [][]string `json:"hidden,omitempty"`
+}
+
+// readFlowForm: a flow's newest file; none without a file or with one
+// holding null; an older file holds the secret fields alone; an unreadable
+// file is an error.
+func readFlowForm(paths runtimePaths, flowID string) (flowForm, error) {
 	files, err := flowFormFiles(paths, flowID)
 	if err != nil || len(files) == 0 {
-		return nil, err
+		return flowForm{}, err
 	}
 	data, err := os.ReadFile(files[len(files)-1])
 	switch {
 	case errors.Is(err, fs.ErrNotExist): // pruned since: untouched for 30 days
-		return nil, nil
+		return flowForm{}, nil
 	case err != nil:
-		return nil, err
+		return flowForm{}, err
 	}
-	var secrets [][]string
-	if err := json.Unmarshal(data, &secrets); err != nil {
-		return nil, fmt.Errorf("%s: %w", files[len(files)-1], err)
+	var form flowForm
+	if json.Unmarshal(data, &form.Secrets) != nil {
+		if err := json.Unmarshal(data, &form); err != nil {
+			return flowForm{}, fmt.Errorf("%s: %w", files[len(files)-1], err)
+		}
 	}
-	return secrets, nil
+	return form, nil
 }
 
 // formSecretSet: a flow step POST that fills a field its flow's last form
@@ -209,12 +219,12 @@ func formSecretSet(paths runtimePaths, unkept map[string]error, endpoint string,
 		return rawRefusal("flow step", fmt.Sprintf("HA NOVA couldn't keep the setup form this flow answered with (%v), so this plan sends it nothing more; "+
 			"the setup isn't finished: the user completes this step in Home Assistant under %s", why, rawFlowSecret{path: target}.place())), nil
 	}
-	secrets, err := readFlowForm(paths, m[2][1:])
+	form, err := readFlowForm(paths, m[2][1:])
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the setup forms HA NOVA keeps (%w), so nothing was sent; the setup isn't finished: the user completes this step in Home Assistant under %s",
 			err, rawFlowSecret{path: target}.place())
 	}
-	for _, field := range secrets {
+	for _, field := range form.Secrets {
 		value := payload["body"]
 		for _, key := range field {
 			inner, _ := value.(map[string]any)
@@ -249,7 +259,7 @@ func flowAnswered(paths runtimePaths, method, raw string, data json.RawMessage) 
 	}
 	flow = m[1] + "/" + flowID
 	files, err := flowFormFiles(paths, flowID)
-	var secrets [][]string
+	var secrets, hidden [][]string
 	switch schema, _ := body["data_schema"].([]any); body["type"] {
 	case "create_entry", "abort":
 		for _, file := range files {
@@ -264,13 +274,14 @@ func flowAnswered(paths runtimePaths, method, raw string, data json.RawMessage) 
 			secrets = append(secrets, secret.path)
 		}
 		asks = formSecretAsk(found, flow)
+		hidden = formHiddenFields(schema)
 	}
 	defer func() {
 		if unkept != nil && asks != nil { // a later plan can't check this form's secret fields: none is left out there
 			asks.optional, asks.shown = false, ""
 		}
 	}()
-	if asks == nil && err == nil && len(files) == 0 {
+	if asks == nil && len(hidden) == 0 && err == nil && len(files) == 0 {
 		return flow, nil, nil
 	}
 	at := time.Now()
@@ -280,7 +291,7 @@ func flowAnswered(paths runtimePaths, method, raw string, data json.RawMessage) 
 		}
 	}
 	file := flowFormFile(paths, flowID, at)
-	out, err := json.Marshal(secrets)
+	out, err := json.Marshal(flowForm{Secrets: secrets, Hidden: hidden})
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(file), 0o700)
 	}
