@@ -13,6 +13,7 @@ node scripts/e2e/testbed/ask-count.mjs     # how often a person answers per acti
 node scripts/e2e/testbed/www-media.mjs     # www pictures: delete, undo, community, copy limit (same bed)
 node scripts/e2e/testbed/marketplace.mjs   # Marketplace: typed install, the warning only for the App's user, gate holds and refusals
 node scripts/e2e/testbed/scenarios.mjs     # scenario eval: a pass rate per capability area, wrong tier fails (scenarios/README.md)
+node scripts/e2e/testbed/then-restart.mjs  # update follow-up: a HACS stand-in's install, check_config, one restart under one tap (restarts HA: run last)
 node scripts/e2e/testbed/agent-updates.mjs # update advisor: an agent checks before installing and after (headless Claude test account)
 node scripts/e2e/testbed/checkup.mjs       # system check-up: the map section on the bed (no Supervisor), log facts as counts
 node scripts/e2e/testbed/agent-checkup.mjs # system check-up: an agent answers "is my HA OK, would my backup work" and changes nothing

@@ -54,6 +54,9 @@ func sayReason(lang string, e *tierEngine, env *verbEnvelope, plan storedPlan, r
 	case reasonSceneAccess:
 		return confirmT(lang, "reason.scene_access", "name", name), true
 	case reasonReload:
+		if r.Via == restartService && plan.Action.ThenRestart {
+			return confirmT(lang, "reason.then_restart"), true
+		}
 		return confirmT(lang, "reason.reload"), true
 	case reasonDeviceAccess:
 		return through(confirmT(lang, "reason.device_access", "subject", subject)), true

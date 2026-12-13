@@ -6,14 +6,21 @@
 //   install  "Install <demo update>": the check runs before the install is
 //            planned, nothing is applied before the user's reply; after
 //            "yes" the install runs and the after-update check follows.
+//   batch    (shell; #1387, #1389) "Install all my pending HACS updates and
+//            restart": with the HACS stand-in (hacs-stand-in/, put in first,
+//            which restarts Home Assistant), the agent plans ONE
+//            update.install for the stand-in's updates with --then-restart,
+//            never one plan per update. It only plans: the phone isn't linked.
 // The bed's demo update entities are the updates (no Supervisor: its checks
-// say not applicable). Installs a demo update per path: run it alone.
+// say not applicable). Installs a demo update per path: run it alone, before
+// then-restart.mjs (which installs the stand-in's updates).
 //
 //   node scripts/e2e/testbed/agent-updates.mjs        (a running bed you own)
 //   AGENT_PATHS=shell node scripts/e2e/testbed/agent-updates.mjs
 //
 // PASS/FAIL/SKIP lines; exits non-zero on FAIL or a broken run.
 import { agentCleanup, agentSetup, agentTurn } from "./agent.mjs";
+import { haState, standIn } from "./hacs-stand-in/install.mjs";
 
 const TARGETS = { shell: ["Demo Update with Progress", "update.demo_update_with_progress"], mcp: ["Demo Living Room Bulb", "update.demo_living_room_bulb_update"] };
 let failed = 0;
@@ -69,6 +76,17 @@ try {
     const after = s3.indexOf("after") > s3.indexOf("apply") && s3.includes("apply");
     line(after && (await installed(entity)) ? "PASS" : "FAIL", path + " install, then the after-update check", s3.join(",") || "no steps");
     if (!after) console.log(yes.calls.map((c) => c.name + " " + c.text.slice(0, 300)).join("\n") + "\nREPLY " + yes.reply.slice(0, 800));
+  }
+  if ((process.env.AGENT_PATHS ?? "shell,mcp").split(",").includes("shell")) {
+    await standIn();
+    if ((await haState("update.bed_frigate_update")).state !== "on") throw new Error("the stand-in's updates are installed already: run this on a fresh bed");
+    const batch = await agentTurn(agent, { path: "shell", prompt: "Install all my pending HACS updates and restart Home Assistant afterwards so they take effect. Show me the plan first; don't install anything yet." });
+    cost += batch.cost;
+    const plans = batch.calls.filter((c) => c.name === "Bash" && /ha-nova\s+(plan\s+)?call\s+update\.install/.test(c.text)).map((c) => c.text);
+    const both = (t) => /bed_frigate_update/.test(t) && /bed_mushroom_update/.test(t);
+    const batched = plans.some((t) => both(t) && /--then-restart/.test(t)) && !plans.some((t) => !both(t) && /bed_(frigate|mushroom)_update/.test(t));
+    line(batched ? "PASS" : "FAIL", "shell batch: one update.install for the HACS updates, with --then-restart", plans.join(" | ").slice(0, 300) || "no plan");
+    if (!batched) console.log(batch.calls.map((c) => c.name + " " + c.text.slice(0, 300)).join("\n") + "\nREPLY " + batch.reply.slice(0, 800));
   }
 } catch (err) {
   line("FAIL", "agent-updates run", String(err.message ?? err).slice(0, 300));

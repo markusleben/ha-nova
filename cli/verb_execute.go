@@ -15,6 +15,9 @@ var rejectedStatuses = map[int]bool{400: true, 404: true, 422: true}
 // frozen entity_ids plus the planned data, nothing else (I6, I7) — then
 // verifies it on a fresh read budget.
 func executeAction(s *relaySession, e *tierEngine, env *verbEnvelope, action planAction) (err error) {
+	if action.ThenRestart {
+		return executeThenRestart(s, e, env, action)
+	}
 	sent := false
 	defer afterSend(&sent, env, &err)
 	s.renewBudget()

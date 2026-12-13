@@ -131,6 +131,8 @@ func gateStillApproved(stored, again storedPlan, err error, asked, now []gateReq
 // batch, every member's write, so one approval covers it.
 func gateFirstRequests(fresh storedPlan, batch batchReplan) []gateRequest {
 	switch {
+	case fresh.Kind == "call" && fresh.Action.ThenRestart: // one ask for both writes (update_then_restart.go)
+		return []gateRequest{coreRequest(http.MethodPost, servicePath(fresh.Action.Service, false), serviceBody(fresh.Action)), restartRequest()}
 	case fresh.Kind == "call":
 		return []gateRequest{coreRequest(http.MethodPost, servicePath(fresh.Action.Service, fresh.Action.Response), serviceBody(fresh.Action))}
 	case fresh.Kind == "raw":

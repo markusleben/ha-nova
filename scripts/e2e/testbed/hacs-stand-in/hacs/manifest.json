@@ -1,0 +1,10 @@
+{
+  "domain": "hacs",
+  "name": "HACS (test bed stand-in)",
+  "codeowners": [],
+  "dependencies": [],
+  "documentation": "https://github.com/markusleben/ha-nova",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "1.0.0"
+}

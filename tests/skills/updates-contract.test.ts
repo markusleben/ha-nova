@@ -96,22 +96,24 @@ describe("updates contract", () => {
     expect(updatesSkill).toContain("Surface breaking-changes sections first");
   });
 
-  it("keeps installs consent-bound — one per confirmation, batches need a confirmed plan", () => {
-    expect(updatesSkill).toContain("One update per confirmation");
-    expect(updatesSkill).toContain("confirm the batch explicitly, then install sequentially, verifying each before the next");
-    // HA 2026.7 "Update all" is one concurrent multi-target update.install
-    // with no backup flag and first-failure-only reporting — the skill keeps
-    // sequential per-item gates and mirrors only the UI guardrails.
+  it("keeps installs consent-bound — one per confirmation, safe Marketplace/HACS updates as one batch (#1387, #1389)", () => {
+    expect(updatesSkill).toContain("One update per confirmation, except safe Marketplace/HACS updates: several go as ONE multi-target `update.install`.");
+    // Everything outside the safe Marketplace/HACS set keeps its own gates.
     expect(updatesSkill).toContain(
-      "ONE multi-target `update.install`",
-    );
-    expect(updatesSkill).toContain(
-      "deliberately does NOT mirror that call shape",
+      "Everything else (Core, OS, Supervisor, Apps, firmware, excluded items) stays its own confirmed step with its own gates, installed sequentially, verifying each before the next",
     );
     expect(updatesSkill).toContain(
       "never part of the one batch confirmation",
     );
-    expect(updatesSkill).toContain("offer ONE restart at the end");
+    expect(updatesSkill).toContain("no `MARKETPLACE_WARNING`, no breaking changes or risk.");
+    // Home Assistant surfaces only the first failure of a multi-target install.
+    expect(updatesSkill).toContain("reports only the FIRST failure of a multi-target install: step 6 checks every target");
+    // One confirmation covers check_config and one restart; the CLI never
+    // restarts after a failed check.
+    expect(updatesSkill).toContain("add `--then-restart` (shell only; a chat app offers ONE restart at the end)");
+    expect(updatesSkill).toContain("sent only once every target arrived and the configuration is valid");
+    expect(updatesSkill).toContain("`FOLLOW_UP_STOPPED`: Home Assistant was NOT restarted");
+    expect(updatesSkill).toContain("never restart again");
     // Pinned HACS repos keep reporting pending — a batch never overrides a pin.
     expect(updatesSkill).toContain(
       "EXCLUDE repositories with a `selected_tag`",

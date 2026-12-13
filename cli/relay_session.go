@@ -329,10 +329,10 @@ func checkReadOnlyRequest(endpoint string, payload map[string]any) error {
 	case "core":
 		method, _ := payload["method"].(string)
 		path, _ := payload["path"].(string)
-		if method == http.MethodGet && readablePath(path) && len(payload) == 2 {
+		if len(payload) == 2 && (method == http.MethodGet && readablePath(path) || method == http.MethodPost && path == checkConfigPath) { // check_config validates, changes nothing
 			return nil
 		}
-		return fmt.Errorf("read verbs only send core GET /api/...; refused %q %q, nothing was sent", method, path)
+		return fmt.Errorf("read verbs only send core GET /api/... and check_config; refused %q %q, nothing was sent", method, path)
 	case "ws":
 		forced := payload["force"] == true // lovelace/config with force re-reads YAML from disk: never sent
 		if wsType, _ := payload["type"].(string); readOnlyWSTypes[wsType] && !(wsType == "lovelace/config" && forced) && automaticIDsRead(payload) {

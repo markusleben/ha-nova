@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const callUsage = `ha-nova call <domain.service> [<entity_id>…] [--match "<phrase>"] [--area <area_id>] [--device <device_id>] [--set k=v]… [--data-file <file>] [--response] [--skill <owner>]`
+const callUsage = `ha-nova call <domain.service> [<entity_id>…] [--match "<phrase>"] [--area <area_id>] [--device <device_id>] [--set k=v]… [--data-file <file>] [--response] [--skill <owner>] [--then-restart]`
 
 const callHelp = callUsage + `
 
@@ -222,6 +222,8 @@ func applyPlan(paths runtimePaths, opts verbOptions, id, code string, noSnapshot
 			consumed = false
 		}
 		return fail(chatPlanFailure(plan))
+	case isCall && plan.Action.ThenRestart && opts.call != nil && !opts.call.terminal: // a chat app's tool call can't wait through the follow-up
+		return fail(refusedWith(thenRestartRefused, "refused ("+thenRestartRefused+"): a chat app can't run the restart with the install yet", thenRestartNextPlan))
 	case isCall && staticRefusal(request) != nil:
 		return fail(refuse(&env, *staticRefusal(request)))
 	case !verbNow().Before(expires):
