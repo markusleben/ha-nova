@@ -17,7 +17,7 @@ Not handled here:
 - YAML-only integrations (use `ha-nova:yaml-config`)
 - diagnosing setup failures after a flow finishes (use `ha-nova:diagnose`)
 
-Credential-bearing, external/OAuth, and progress steps finish in the Home Assistant UI; this skill never collects secrets in chat.
+Credential-requiring, external/OAuth, and progress steps finish in the Home Assistant UI; this skill never collects secrets in chat.
 
 ## Bootstrap (once per session)
 
@@ -30,7 +30,7 @@ Use response-driven flows. Writes use `ha-nova plan raw --file <requests.json>`,
 - reads: `ha-nova relay core --method GET --path /api/config/config_entries/flow_handlers`; `ha-nova relay ws --data-file <payload-file> --out <file>` with `{"type":"manifest/list"}`, `{"type":"config_entries/flow/progress"}`, or `{"type":"config_entries/get"}`
 - `/api/config/config_entries/flow[/<flow_id>]`: POST start; GET/POST/DELETE by id.
 - `/api/config/config_entries/options/flow[/<flow_id>]`: same methods.
-- Subentries: `/api/config/config_entries/subentries/flow[/<flow_id>]` (POST start; GET/POST/DELETE by id).
+- `/api/config/config_entries/subentries/flow[/<flow_id>]`: same methods.
 - reload: `ha-nova call homeassistant.reload_config_entry --set entry_id=<entry_id>` (typed, like every reload)
 
 Raw request: `{"endpoint":"core","payload":{"method":"POST","path":"<path>","body":{...}}}`. GET/DELETE omit body. Relay-core data is under `.data.body`.
@@ -64,11 +64,11 @@ This iteration follows the shared `../ha-nova/live-schema-preflight.md` contract
 
 Treat every response as authoritative:
 
-- `menu`: returned options only; selection is the bound confirmation for `{"next_step_id":"<choice>"}`. Resolve a bare number: name the selected option before submitting it (`../ha-nova/confirmation.md` → Interactive Choices).
-- `form`: use only fields returned by the live `data_schema`; preview the full body before submitting. For secrets, never build or submit its body.
+- `menu`: returned options only; selection is the bound confirmation for `{"next_step_id":"<choice>"}`. Pick the one the request needs, even a sign-in: its form decides. Resolve a bare number: name the selected option before submitting it (`../ha-nova/confirmation.md` → Interactive Choices).
+- `form`: use only fields returned by the live `data_schema`; preview the full body before submitting. For required secrets, never build or submit its body; omit others.
 - validation errors: show the returned field errors and stop; never guess a replacement.
-- `external`, `progress`, or a form requesting a password, PIN/code, OAuth grant, key, token, certificate, or private key: DELETE an agent-started transient flow; restart at **Settings > Devices & services**, using the entry's Configure/Reconfigure or subentry control as appropriate. Preserve pre-existing reauth flows and point at their in-progress card. User-started flows are omitted from `config_entries/flow/progress`; the Relay lacks the frontend-origin header for OAuth redirects. Never ask for or echo the secret; never claim completion.
-  For an agent-started OPTIONS or RECONFIGURE flow, DELETE the transient flow; use the entry's Configure control in the UI.
+- `external`, `progress`, or a form requiring a password, PIN/code, OAuth grant, key, token, certificate, or private key: DELETE an agent-started transient flow; restart at **Settings > Devices & services**, using the entry's Configure/Reconfigure or subentry control as appropriate. Preserve pre-existing reauth flows and point at their in-progress card. User-started flows are omitted from `config_entries/flow/progress`; the Relay lacks the frontend-origin header for OAuth redirects. Never ask for or echo the secret; never claim completion.
+  For an agent-started OPTIONS or RECONFIGURE flow, DELETE the transient flow.
 - `create_entry`: verify. A `next_flow` needs its owning operation's fresh preview; unsupported families stop in the UI.
 - `abort`: report the returned reason. For reauth, only `reason == "reauth_successful"` is a success result, and only after config-entry verification.
 
@@ -92,7 +92,7 @@ Cancel: DELETE only this skill's unfinished flow. Never delete a pre-existing re
 
 Resolve `entry_id` from `config_entries/get`; use the same live-step rules. An integration's OWN API stays with `ha-nova:fallback`.
 
-- **Options** (requires `supports_options: true` on the entry): start with POST `{"handler":"<entry_id>"}` to `/api/config/config_entries/options/flow`, iterate `.../options/flow/<flow_id>`. Read `description.suggested_value` as the current values (one shown as hidden: hand the form to the UI), merge only the requested changes over them, preserve unrelated existing options, and never submit a field the live step does not expose. Verify by reopening the options flow and reading the changed fields back — the terminal response alone is not evidence, and neither is unrelated entity state. Then DELETE the reopened verification flow (same cleanup rule as an unfinished add flow).
+- **Options** (requires `supports_options: true` on the entry): start with POST `{"handler":"<entry_id>"}` to `/api/config/config_entries/options/flow`, iterate `.../options/flow/<flow_id>`. Read `description.suggested_value` as the current values (one shown as hidden: never submit it), merge only the requested changes over them, preserve unrelated existing options, and never submit a field the live step does not expose. Verify by reopening the options flow and reading the changed fields back — the terminal response alone is not evidence, and neither is unrelated entity state. Then DELETE the reopened verification flow (same cleanup rule as an unfinished add flow).
 - **Reconfigure**: start POST `{"handler":"<domain>","entry_id":"<entry_id>"}` to `/api/config/config_entries/flow` — `entry_id` selects reconfigure mode (a body `source` key is ignored by the API); without `entry_id` Home Assistant starts a normal ADD flow. The first response must be this entry's reconfigure step; integrations without reconfigure support typically fail the flow start — treat any non-reconfigure form (a plain add form included) as unsupported: DELETE the flow and stop. Verify: the same `entry_id` persists and the before/after `config_entries/get` diff shows NO new entry.
 - **Reload**: preview with the disruption disclosure — reload re-runs setup and briefly drops the entry's entities — confirm, run the reload call, then re-read `config_entries/get` and report the entry's ACTUAL state; a `false` result or non-`loaded` entry is the outcome to report, never a success.
 
@@ -111,7 +111,7 @@ Verify by re-reading `config_entries/get` or the progress list.
 Read `supported_subentry_types` from the resolved parent and `{"type":"config_entries/subentries/list","entry_id":"<id>"}` (WS `.data` array). Resolve the exact subentry and type; retain a before-list.
 
 - Add: POST `{"handler":["<entry_id>","<subentry_type>"]}` to `/api/config/config_entries/subentries/flow`.
-- Reconfigure: same start plus `"subentry_id":"<id>"`; require that type's `supports_reconfigure`. Iterate its by-id path with the live-step rules; no guessed fields or terminal boundary. Destructive changes require `typed:true`. Hidden current values: UI, not an invented replacement.
+- Reconfigure: same start plus `"subentry_id":"<id>"`; require that type's `supports_reconfigure`. Iterate its by-id path with the live-step rules; no guessed fields or terminal boundary. Destructive changes require `typed:true`. Hidden current values: never submit or invent one.
 - Rename: WS `config_entries/subentries/update` with `entry_id`, `subentry_id`, `title` only.
 - Delete: WS `config_entries/subentries/delete` with both ids, typed; use Removal's scoped impact scan first.
 
@@ -171,7 +171,7 @@ Use the Preview Card for flow start, menu selection, each non-secret form submit
 - Drafts follow `../ha-nova/smallest-solution.md`: the complete requested outcome in the simplest safe design, nothing speculative.
 
 - Declared exception to the Safety Core's delete rule (`../ha-nova/confirmation.md` → Confirmation Tiers): canceling this skill's unfinished add/options/reconfigure/subentry flow removes only ephemeral state. Explicit cancel or required UI restart suffices, never for an entry or subentry.
-- Never request, echo, persist, or submit credentials from chat; finish credential-bearing steps in the Home Assistant UI.
+- Never request, echo, persist, or submit credentials from chat; finish credential-requiring steps in the Home Assistant UI.
 
 ## Guardrails
 
