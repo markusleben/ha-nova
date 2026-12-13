@@ -110,7 +110,7 @@ func TestRawURLSettingsWithAPasswordAreRefused(t *testing.T) {
 	for _, value := range []string{"http://me:pa ss@broker", "http://me:p\tw@broker", "mqtt://me@home:pa ss@broker", "mqtt://admin:2024#pw@broker"} {
 		flow, _ := json.Marshal(map[string]any{"method": "POST", "path": "/api/config/config_entries/flow/0123abcd", "body": map[string]any{"broker_url": value}})
 		app := supervisorBody("POST", "/addons/core_mosquitto/options", map[string]any{"data": map[string]any{"options": map[string]any{"server": value}}})
-		_, refusal, err := guardRaw("supervisor", []byte(app), nil)
+		_, refusal, err := guardRaw(runtimePaths{}, "supervisor", []byte(app), nil)
 		if checkRawRelayRequest("core", flow) == nil || refusal == nil || err != nil {
 			t.Errorf("%q: flow step or App option not refused (%v, %v)", value, refusal, err)
 		}

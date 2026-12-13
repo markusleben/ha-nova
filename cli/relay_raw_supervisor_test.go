@@ -29,7 +29,7 @@ func TestSupervisorGuardTable(t *testing.T) {
 		case "options":
 			extra = map[string]any{"data": map[string]any{"auto_update": true}}
 		case "logs": // logs stay in Home Assistant: refused before the table
-			if _, refusal, _ := guardRaw("supervisor", []byte(supervisorBody(route.method, path, map[string]any{"lines": 50})), nil); refusal == nil || !strings.Contains(refusal.Error(), "Settings > System > Logs") {
+			if _, refusal, _ := guardRaw(runtimePaths{}, "supervisor", []byte(supervisorBody(route.method, path, map[string]any{"lines": 50})), nil); refusal == nil || !strings.Contains(refusal.Error(), "Settings > System > Logs") {
 				t.Errorf("%s: log read not refused: %v", path, refusal)
 			}
 			continue
@@ -39,7 +39,7 @@ func TestSupervisorGuardTable(t *testing.T) {
 	allowed = append(allowed, supervisorBody("POST", "/addons/a0d7b954_vscode/options", map[string]any{"data": map[string]any{"options": map[string]any{"log_level": "debug"}}}),
 		supervisorBody("POST", "/addons/core_mosquitto/uninstall", map[string]any{"data": map[string]any{"remove_config": false}}))
 	for _, body := range allowed {
-		if _, refusal, err := guardRaw("supervisor", []byte(body), nil); refusal != nil || err != nil {
+		if _, refusal, err := guardRaw(runtimePaths{}, "supervisor", []byte(body), nil); refusal != nil || err != nil {
 			t.Errorf("%s: refused %v %v", body, refusal, err)
 		}
 	}
@@ -60,7 +60,7 @@ func TestSupervisorGuardTable(t *testing.T) {
 		if strings.HasSuffix(r[1], "/options") {
 			extra = map[string]any{"data": map[string]any{"auto_update": false}}
 		}
-		if _, refusal, _ := guardRaw("supervisor", []byte(supervisorBody(r[0], r[1], extra)), nil); refusal == nil {
+		if _, refusal, _ := guardRaw(runtimePaths{}, "supervisor", []byte(supervisorBody(r[0], r[1], extra)), nil); refusal == nil {
 			t.Errorf("%s %s: not refused", r[0], r[1])
 		}
 	}
@@ -77,7 +77,7 @@ func TestSupervisorGuardTable(t *testing.T) {
 		supervisorBody("POST", "/addons/core_mosquitto/options", map[string]any{"data": map[string]any{"options": map[string]any{"password": secretHidden}}}),
 		"[1]",
 	} {
-		if _, refusal, _ := guardRaw("supervisor", []byte(body), nil); refusal == nil {
+		if _, refusal, _ := guardRaw(runtimePaths{}, "supervisor", []byte(body), nil); refusal == nil {
 			t.Errorf("%s: not refused", body)
 		}
 	}
@@ -241,7 +241,7 @@ func TestSupervisorResponseRedaction(t *testing.T) {
 	if got := string(redactRawResponse("supervisor", []byte(failure))); !strings.Contains(got, "SUPERVISOR_REQUEST_REFUSED") {
 		t.Fatalf("the Relay's own error code was hidden: %s", got)
 	}
-	if _, refusal, _ := guardRaw("supervisor", []byte(supervisorBody("POST", "/addons/core_x/options", map[string]any{"data": map[string]any{"options": map[string]any{"broker": "!secret wifi"}}})), nil); refusal == nil {
+	if _, refusal, _ := guardRaw(runtimePaths{}, "supervisor", []byte(supervisorBody("POST", "/addons/core_x/options", map[string]any{"data": map[string]any{"options": map[string]any{"broker": "!secret wifi"}}})), nil); refusal == nil {
 		t.Fatal("a !secret reference was not refused")
 	}
 }

@@ -307,6 +307,7 @@
   "raw.options_drops": "Removes {options} from the dropdown helper.",
   "raw.schedule_drops": "Removes {blocks} from the schedule.",
   "raw.omits": "Removes {items}.",
+  "raw.flow_clears": "May clear the stored value of {fields}.",
   "raw.schedule_block": "{day} {from}–{to}",
   "raw.schedule_block_data": "the data of {day} {from}–{to}",
   "raw.day.monday": "Monday",

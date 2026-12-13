@@ -43,7 +43,7 @@ func TestAppOptionsWithASecretAreRefused(t *testing.T) {
 			"env_vars": []any{map[string]any{"name": "TZ", "value": "Europe/Berlin"}}, "logins": []any{}}, ""},
 	} {
 		body := supervisorBody("POST", "/addons/core_mosquitto/options", map[string]any{"data": map[string]any{"options": tc.options}})
-		_, refusal, err := guardRaw("supervisor", []byte(body), nil)
+		_, refusal, err := guardRaw(runtimePaths{}, "supervisor", []byte(body), nil)
 		if err != nil || tc.refused == "" && refusal != nil ||
 			tc.refused != "" && (refusal == nil || !strings.Contains(refusal.Error(), strconv.Quote(tc.refused)+" (a password or other secret)") || !strings.Contains(refusal.Error(), "the App's Configuration tab")) {
 			t.Errorf("%v: refusal %v, err %v", tc.options, refusal, err)

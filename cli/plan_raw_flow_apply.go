@@ -48,6 +48,9 @@ func runFlowSteps(paths runtimePaths, s *relaySession, base string, start map[st
 			}
 			s.flowForms[path] = unkept
 		}
+		if why := flowStepClears(paths, opened.FlowID, step.StepID, step.Body); why != "" {
+			return stop("refused", why)
+		}
 		raw, _ := json.Marshal(map[string]any{"method": http.MethodPost, "path": path, "body": step.Body})
 		body, refusal, err := guardRawRequestIn(s, "core", raw)
 		switch {

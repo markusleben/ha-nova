@@ -70,9 +70,9 @@ func TestFlowFormSecretAskLeavesOutWhatTheStepCanGoWithout(t *testing.T) {
 			if unkept != nil || asks == nil || asks.field != tc.field || asks.shown != tc.shown || asks.optional != tc.optional {
 				t.Fatalf("asks %+v, unkept %v", asks, unkept)
 			}
-			secrets, err := readFlowForm(paths, "f1")
-			if err != nil || len(secrets) == 0 {
-				t.Fatalf("kept %v, %v", secrets, err)
+			form, err := readFlowForm(paths, "f1")
+			if err != nil || len(form.Secrets) == 0 {
+				t.Fatalf("kept %v, %v", form, err)
 			}
 			if next := asks.next(); tc.shown != "" && !strings.Contains(next, "api_key shows only for some choices on this form and is needed when it shows: leave it out only with choices that hide it") {
 				t.Fatalf("next %q", next)

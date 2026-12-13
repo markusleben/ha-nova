@@ -83,7 +83,7 @@ func mayHoldSecret(body []byte, nonces bool) bool {
 		lower := bytes.ToLower(body[start:min(len(body), start+window+overlap)])
 		has := func(word string) bool { return bytes.Contains(lower, []byte(word)) }
 		if has("mobile_app") || has("ios.notification") || nonces && has("hanova_") || has("default_code") ||
-			has("create_backup") || has("active_dataset_tlvs") || has("dsk") || has("provision_") || has("data_schema") || has("discovery_data") ||
+			has("create_backup") || has("active_dataset_tlvs") || has("dsk") || has("provision_") || has("data_schema") || has("description_placeholders") || has("discovery_data") ||
 			has(`/config"`) || has(`"camera.`) || has(`"image.`) || has("access_token") ||
 			has(`\u`) || nonces && has("oken") { // an escaped key spells none of these
 			return true
@@ -312,6 +312,9 @@ func redactObject(t map[string]any, nonces bool) bool {
 	if fields, ok := t["data_schema"].([]any); ok { // a config or options flow form
 		changed = hideFlowSecrets(fields) || changed
 	}
+	if placeholders := jsonFields(t["description_placeholders"]); placeholders != nil { // a flow answer's
+		changed = hidePlaceholders(placeholders) || changed
+	}
 	if payload := jsonFields(jsonFields(t["discovery_data"])["payload"]); payload != nil { // mqtt/device/debug_info: an MQTT alarm panel's code
 		changed = hideSet(payload, "code") || changed
 	}
@@ -365,6 +368,7 @@ func hideDiscoveryCode(payload string) (string, bool) {
 // serialized data_schema, inside a collapsible section too (HA nests none
 // deeper): a text one, or any value of a field marked secret or a password
 // box (a PIN as a number); a number whose name only says so is a setting.
+// Any other field's address with a password shows without its password.
 func hideFlowSecrets(fields []any) bool {
 	changed := false
 	for _, x := range fields {
@@ -376,17 +380,33 @@ func hideFlowSecrets(fields []any) bool {
 			changed = hideFlowSecrets(section) || changed
 			continue
 		}
-		if !secretFlowField(field) {
-			continue
-		}
-		marked := field["secret"] == true || jsonFields(jsonFields(field["selector"])["text"])["type"] == "password"
-		if _, isString := field["default"].(string); isString || marked {
-			changed = hideSet(field, "default") || changed
-		}
-		if desc := jsonFields(field["description"]); desc != nil {
-			if _, isString := desc["suggested_value"].(string); isString || marked {
-				changed = hideSet(desc, "suggested_value") || changed
+		for _, owner := range []map[string]any{field, jsonFields(field["description"])} {
+			for _, key := range []string{"default", "suggested_value"} {
+				if owner == nil {
+					continue
+				}
+				if flowValueWhole(field, owner[key]) {
+					changed = hideSet(owner, key) || changed
+				} else if masked, did := maskURLPasswords(owner[key]); did { // an address with a password, whatever the field's name: its password part
+					owner[key], changed = masked, true
+				}
 			}
+		}
+	}
+	return changed
+}
+
+// hidePlaceholders: a flow answer's description_placeholders can repeat
+// what a form holds (a validation step shows the input it checked): a
+// value under a secret name is hidden, any other address with a password
+// shows without its password.
+func hidePlaceholders(placeholders map[string]any) bool {
+	changed := false
+	for key, value := range placeholders {
+		if text, _ := value.(string); text != "" && secretFlowField(map[string]any{"name": key}) {
+			changed = hideSet(placeholders, key) || changed
+		} else if masked, did := maskURLPasswords(value); did {
+			placeholders[key], changed = masked, true
 		}
 	}
 	return changed
@@ -428,7 +448,8 @@ const hiddenValueNext = "it holds a value HA NOVA hid, and sending it would repl
 	"for a backup, leave out password (the backup gets none); for a setup or options form, leave that field out where the step can go without it (say it may clear the value), else send the user to the Home Assistant UI"
 
 // holdsHiddenValue: the decoded body carries a hidden marker (decoded, so a
-// \u escape cannot hide one; UseNumber, so 1e1000 still decodes).
+// \u escape cannot hide one; UseNumber, so 1e1000 still decodes), also
+// URL-escaped (holdsHidden).
 func holdsHiddenValue(body []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
@@ -437,5 +458,5 @@ func holdsHiddenValue(body []byte) bool {
 		return false // not JSON: the Relay rejects it
 	}
 	plain, err := marshalPlain(v)
-	return err != nil || bytes.Contains(plain, []byte(secretHidden)) || bytes.Contains(plain, []byte(phoneSecretHidden))
+	return err != nil || holdsHidden(string(plain))
 }

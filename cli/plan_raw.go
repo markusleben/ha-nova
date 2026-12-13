@@ -60,7 +60,7 @@ type rawPlanItem struct {
 	more     string     // what completes an everyday line's goal: a device delete, a Supervisor item
 	detail   string     // the request behind an everyday line
 	copy     string     // a config snapshot save: the copy's name (rawSteps)
-	drops    string     // a scene save or helper update: the sentence naming what it removes (sceneNote, helperNote)
+	drops    string     // a scene save, helper update, or flow step: the sentence naming what it removes (sceneNote, helperNote, flowNote)
 	stats    *rawImport // a statistics import's figures (rawRunLine)
 	kind     string     // the request's endpoint and type or action: steps alike are of one kind (rawAlike)
 }
@@ -233,6 +233,7 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 			n.deviceEntities(payload["device_id"])
 		}
 		n.bindRename(item.Endpoint, payload)
+		n.keepFlowLeftOut(i, item.Endpoint, payload)
 		flows := max(e.rawShoppingList(item.Endpoint, payload), e.rawListeners(item.Endpoint, payload), e.rawJoin(item.Endpoint, payload))
 		e.markTyped = e.markTyped || why == "skill_typed" && flows < tierTyped
 		level = max(level, flows)
@@ -276,7 +277,7 @@ func computeRawPlan(s *relaySession, env *verbEnvelope, items []rawRequest) (*ti
 		}
 		entry := &result.Items[i]
 		entry.line, entry.goal, entry.more, entry.detail = line.text(lang), line.goal, line.more, line.detail
-		entry.drops = cmp.Or(n.sceneNote(lang, payload), n.helperNote(lang, item.Endpoint, payload))
+		entry.drops = cmp.Or(n.sceneNote(lang, payload), n.helperNote(lang, item.Endpoint, payload), n.flowNote(lang, i))
 		wsType, _ := payload["type"].(string)
 		action, _ := payload["action"].(string)
 		method, _ := payload["method"].(string)

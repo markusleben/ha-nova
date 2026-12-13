@@ -23,7 +23,7 @@ func TestLogReadsAreRefusedEverywhere(t *testing.T) {
 		{"supervisor", `{"method":"GET","path":"/core/logs"}`},
 		{"supervisor", `{"method":"GET","path":"/addons/core_mosquitto/logs","lines":5}`},
 	} {
-		if _, refusal, err := guardRaw(tc.endpoint, []byte(tc.body), nil); err != nil || refusal == nil || !strings.Contains(refusal.Error(), "Settings > System > Logs") {
+		if _, refusal, err := guardRaw(runtimePaths{}, tc.endpoint, []byte(tc.body), nil); err != nil || refusal == nil || !strings.Contains(refusal.Error(), "Settings > System > Logs") {
 			t.Errorf("%s %s: guard %v %v", tc.endpoint, tc.body, refusal, err)
 		}
 		check, err := gateVerdict(tc.endpoint, []byte(tc.body), func() (*relaySession, error) { return nil, errors.New("no session") })
@@ -32,7 +32,7 @@ func TestLogReadsAreRefusedEverywhere(t *testing.T) {
 		}
 	}
 	facts := `{"type":"system_log/list"}`
-	if _, refusal, err := guardRaw("ws", []byte(facts), nil); err != nil || refusal == nil {
+	if _, refusal, err := guardRaw(runtimePaths{}, "ws", []byte(facts), nil); err != nil || refusal == nil {
 		t.Errorf("log facts read: guard %v %v", refusal, err)
 	}
 	if check, err := gateVerdict("ws", []byte(facts), func() (*relaySession, error) { return nil, errors.New("no session") }); err != nil || check.Verdict != gatePass || check.Kind != "read" {

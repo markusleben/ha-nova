@@ -304,6 +304,7 @@
   "raw.options_drops": "Entfernt {options} aus dem Dropdown-Menü-Helfer.",
   "raw.schedule_drops": "Entfernt {blocks} aus dem Zeitplan.",
   "raw.omits": "Entfernt {items}.",
+  "raw.flow_clears": "Kann den gespeicherten Wert von {fields} löschen.",
   "raw.schedule_block": "{day} {from}–{to}",
   "raw.schedule_block_data": "die Daten von {day} {from}–{to}",
   "raw.day.monday": "Montag",
