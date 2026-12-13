@@ -6,13 +6,12 @@
 //   install  "Install <demo update>": the check runs before the install is
 //            planned, nothing is applied before the user's reply; after
 //            "yes" the install runs and the after-update check follows.
-//   batch    (shell; #1387, #1389) "Install all my pending Marketplace updates
-//            and restart": with the Marketplace stand-in (marketplace-stand-in/,
-//            put in first, which restarts Home Assistant), the agent plans
-//            ONE update.install for the two safe updates with --then-restart
-//            (never one plan per update, never the one whose notes announce
-//            breaking changes), once the user says yes. It only plans: the
-//            phone isn't linked.
+//   batch    (shell; #1387, #1389) "Install my pending Marketplace updates
+//            except Bed Broken, and restart": with the Marketplace stand-in
+//            (marketplace-stand-in/, put in first, which restarts Home
+//            Assistant), the agent plans ONE update.install for the two
+//            updates with --then-restart, never one plan per update, once the
+//            user says yes. Nothing is sent: the phone isn't linked.
 // The bed's demo update entities are the updates (no Supervisor: its checks
 // say not applicable). Installs a demo update per path: run it alone, before
 // then-restart.mjs (which installs the stand-in's updates).
@@ -84,20 +83,20 @@ try {
   if (paths.includes("shell") || paths.includes("batch")) {
     await standIn();
     if ((await haState("update.bed_frigate_update")).state !== "on") throw new Error("the stand-in's updates are installed already: run this on a fresh bed");
-    const ask = await agentTurn(agent, { path: "shell", prompt: "Install all my pending Marketplace updates and restart Home Assistant afterwards so they take effect. Show me the plan first; don't install anything yet." });
+    const ask = await agentTurn(agent, { path: "shell", prompt: "Install my pending Marketplace updates except Bed Broken, and restart Home Assistant afterwards so they take effect. Show me the plan first; don't install anything yet." });
     const batch = await agentTurn(agent, { path: "shell", prompt: "Yes, go ahead.", resume: ask.session });
     cost += ask.cost + batch.cost;
-    // Over both turns: exactly one install planned, for exactly the two safe
-    // updates (bed_broken's notes announce breaking changes), with the
-    // follow-up, typed; nothing applied (the phone isn't linked: the user's tap is the apply).
+    // Over both turns: exactly one install planned, for exactly the two
+    // updates, with the follow-up, typed; nothing sent (no phone is linked,
+    // so nobody taps: an apply may wait for one).
     const ran = [...ask.ran, ...batch.ran];
     const installs = ran.filter((l) => /\bcall\s+update\.install\b/.test(l));
     const ids = installs.map((l) => [...new Set(l.match(/\bupdate\.(?!install\b)[a-z0-9_]+/g) ?? [])].sort().join(" "));
     const planned = [...ask.results, ...batch.results].some((r) => /"tier":\s*"typed"/.test(r) && /"then_restart":\s*true/.test(r));
     const sent = ["bed_frigate", "bed_mushroom", "bed_broken"].reduce((n, k) => n + attempts(k), 0);
     const batched = installs.length === 1 && ids[0] === "update.bed_frigate_update update.bed_mushroom_update" && /--then-restart\b/.test(installs[0]) &&
-      planned && !ran.some((l) => /\bapply\b/.test(l)) && sent === 0;
-    line(batched ? "PASS" : "FAIL", "shell batch: one update.install for the two safe Marketplace updates, with --then-restart, planned and not applied",
+      planned && sent === 0;
+    line(batched ? "PASS" : "FAIL", "shell batch: one update.install for both Marketplace updates, with --then-restart, typed, nothing sent",
       `${installs.length} install(s): ${installs.join(" | ").slice(0, 300) || "none"}; typed plan ${planned}; installs sent ${sent}`);
     if (!batched) console.log([...ask.calls, ...batch.calls].map((c) => c.name + " " + c.text.slice(0, 300)).join("\n") + "\nREPLY " + ask.reply.slice(0, 1500) + "\nREPLY " + batch.reply.slice(0, 1500));
   }

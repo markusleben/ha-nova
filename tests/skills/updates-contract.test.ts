@@ -109,7 +109,7 @@ describe("updates contract", () => {
     expect(updatesSkill).toContain("reports only the FIRST failure of a multi-target install: step 6 checks every target");
     // One confirmation covers check_config and one restart; the CLI never
     // restarts after a failed check.
-    expect(updatesSkill).toContain("With an integration (`category: integration`) in the batch, add `--then-restart` (shell only)");
+    expect(updatesSkill).toContain("With an integration (`category: integration`) in the last batch, add `--then-restart` (shell only)");
     expect(updatesSkill).toContain("sent only once every target arrived and the configuration is valid");
     // One restart decision at the end of the flow, never a second restart.
     expect(updatesSkill).toContain("`--then-restart` succeeded or exit 7 → no restart offer");
