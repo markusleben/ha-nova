@@ -32,6 +32,12 @@ func executeAction(s *relaySession, e *tierEngine, env *verbEnvelope, action pla
 		return &verbFailure{exit: verbExitUnknown, status: "unverified", code: "OUTCOME_UNKNOWN", message: err.Error(), next: "Verify the target state; never retry automatically."}
 	case err != nil: // refused or answered before reaching Home Assistant
 		return nothingSent(err)
+	case rejectedStatuses[result.status] && action.Service == "update.install" && len(action.EntityIDs) > 1:
+		// Home Assistant reports the first failing update; the others may have run.
+		env.Verification, _ = pollInstalled(s, installWant(e, action), 0)
+		return &verbFailure{exit: verbExitUnverified, status: "failed", code: "SERVICE_REJECTED",
+			message: fmt.Sprintf("Home Assistant rejected the install (HTTP %d): %s; some updates may have run", result.status, truncate(string(result.body), 300)),
+			next:    "Tell the user which updates arrived (each verification row shows one) and which didn't; plan only the ones that didn't again, after checking why."}
 	case rejectedStatuses[result.status]:
 		return &verbFailure{exit: verbExitUnverified, status: "failed", code: "SERVICE_REJECTED",
 			message: fmt.Sprintf("Home Assistant rejected the call (HTTP %d): %s", result.status, truncate(string(result.body), 300)),

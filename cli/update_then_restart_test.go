@@ -114,12 +114,16 @@ func TestThenRestartInstallsChecksAndRestartsOnce(t *testing.T) {
 		t.Fatalf("exit %d status %s say %q error %+v rows %+v", exit, env.Status, env.Say, env.Error, env.Verification)
 	}
 	for _, row := range env.Verification {
-		if row.Outcome != "verified" || row.Observed != "1.1" {
+		if row.Outcome != "verified" || row.Observed != "installed_version 1.1, state off, in_progress false" {
 			t.Fatalf("row %+v", row)
 		}
 	}
-	if got := servicePosts(h); !slices.Equal(got, []string{"/api/services/update/install", "/api/services/homeassistant/restart"}) {
-		t.Fatalf("posts %v", got)
+	var trace []string // in order: the install, Home Assistant's configuration check, then the restart
+	for _, c := range h.posts() {
+		trace = append(trace, c.payload["path"].(string))
+	}
+	if !slices.Equal(trace, []string{"/api/services/update/install", checkConfigPath, "/api/services/homeassistant/restart"}) {
+		t.Fatalf("posts %v", trace)
 	}
 }
 
@@ -147,15 +151,113 @@ func TestThenRestartNeverRestartsAfterAFailedGuard(t *testing.T) {
 			}
 		})
 	}
-	t.Run("install rejected", func(t *testing.T) {
+	t.Run("one install rejected", func(t *testing.T) {
 		f := thenRestartHA("valid")
 		f.service = func(*fakeHA, string, map[string]any) any { return coreReply(400, map[string]any{"message": "bad"}) }
 		h := newWriteHarness(t, f)
-		plan := h.plan(thenRestartArgs...).Plan
+		plan := h.plan("update.install", "update.frigate_update", "--skill", "ha-nova:updates", "--then-restart").Plan
 		if exit, env := h.run(runApplyCommand, "--plan", plan.ID, "--confirm", plan.Code); env.Error == nil || env.Error.Code != "SERVICE_REJECTED" || exit != verbExitUnverified || len(servicePosts(h)) != 1 {
 			t.Fatalf("exit %d error %+v posts %v", exit, env.Error, servicePosts(h))
 		}
 	})
+	// Several targets: Home Assistant names the first failure while others may
+	// have run, even all of them (the Marketplace warning withdrawn since the
+	// plan, while another actor brought the warned update to its version).
+	for name, answer := range map[string]any{
+		"several, one rejected":      coreReply(400, map[string]any{"message": "bad"}),
+		"several, warning withdrawn": coreReply(500, map[string]any{"message": "Install failed: " + marketplaceWarningError}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			fastThenRestart(t)
+			f := thenRestartHA("valid")
+			installs := f.service
+			f.service = func(f *fakeHA, path string, body map[string]any) any {
+				installs(f, path, body)
+				return answer
+			}
+			h := newWriteHarness(t, f)
+			plan := h.plan(thenRestartArgs...).Plan
+			exit, env := h.run(runApplyCommand, "--plan", plan.ID, "--confirm", plan.Code)
+			if exit != verbExitUnverified || env.Error == nil || env.Error.Code != thenRestartStopped || env.Say != confirmT("en", "then_restart.rejected") ||
+				len(env.Verification) != 2 || strings.Contains(env.Error.Message, "nothing was installed") || !slices.Equal(servicePosts(h), []string{"/api/services/update/install"}) {
+				t.Fatalf("exit %d say %q error %+v rows %+v posts %v", exit, env.Say, env.Error, env.Verification, servicePosts(h))
+			}
+		})
+	}
+}
+
+// A plan file whose request and action disagree on the follow-up is not a
+// valid plan: nothing asks, nothing is sent.
+func TestThenRestartRequestAndActionMustAgree(t *testing.T) {
+	h := newWriteHarness(t, thenRestartHA("valid"))
+	plan := h.plan(thenRestartArgs...).Plan
+	file := filepath.Join(planDir(h.paths), plan.ID+".json")
+	var stored map[string]any
+	if err := json.Unmarshal(must(os.ReadFile(file)), &stored); err != nil {
+		t.Fatal(err)
+	}
+	delete(stored["action"].(map[string]any), "then_restart")
+	if err := os.WriteFile(file, must(json.Marshal(stored)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if exit, env := h.run(runApplyCommand, "--plan", plan.ID, "--confirm", plan.Code); exit != verbExitRefused || env.Error == nil || env.Error.Code != "PLAN_INVALID" || len(h.posts()) != 0 {
+		t.Fatalf("exit %d error %+v posts %v", exit, env.Error, h.posts())
+	}
+}
+
+// The restart is rated as a plan of its own, on its own walk budget: what
+// refuses a standalone restart refuses the combined plan.
+func TestThenRestartRefusedWhereARestartAloneIs(t *testing.T) {
+	f := thenRestartHA("valid")
+	f.services = slices.DeleteFunc(f.services, func(d map[string]any) bool { return d["domain"] == "homeassistant" })
+	h := newWriteHarness(t, f)
+	exit, env := h.run(runPlanCommand, append([]string{"call"}, thenRestartArgs...)...)
+	if exit != verbExitRefused || env.Plan != nil || len(h.planFiles()) != 0 {
+		t.Fatalf("exit %d error %+v plan %+v", exit, env.Error, env.Plan)
+	}
+}
+
+// The gate rates both writes the one ask covers: the install as its frozen
+// request plans (parity), the restart never below typed.
+func TestThenRestartGateRatesBothWrites(t *testing.T) {
+	h := newWriteHarness(t, thenRestartHA("valid"))
+	env := h.plan(thenRestartArgs...)
+	assertGateParity(t, h.paths, env)
+	var s *relaySession
+	defer func() {
+		if s != nil {
+			s.close()
+		}
+	}()
+	check, err := gateVerdict("core", restartRequest().body, func() (*relaySession, error) {
+		opened, err := newRelaySession(h.paths, verbOptions{})
+		s = opened
+		return opened, err
+	})
+	if err != nil || check.Verdict != gateTyped && check.Verdict != gateRefuse {
+		t.Fatalf("restart verdict %+v err %v", check, err)
+	}
+}
+
+// The phone names both steps in its title, then the updates, then the guard.
+func TestThenRestartPhoneNamesBothSteps(t *testing.T) {
+	h := newWriteHarness(t, thenRestartHA("valid"))
+	s := must(newRelaySession(h.paths, verbOptions{}))
+	defer s.close()
+	env := verbEnvelope{}
+	req := planCallRequest{Service: "update.install", EntityIDs: []string{"update.frigate_update", "update.mushroom_update"}, Data: map[string]any{}, Skill: "ha-nova:updates", ThenRestart: true}
+	e, plan, err := computeCallPlan(s, &env, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	goal := sayAsk(e, &env, plan, "")
+	ask := phonePlanAsk("en", goal, false)
+	if title := goal.title("en", ""); title != "Install 2 updates, then restart Home Assistant?" || !strings.HasPrefix(ask.body, "Updates: ") || !strings.Contains(ask.body, "restart") {
+		t.Fatalf("title %q body %q", title, ask.body)
+	}
+	if next := windowSplit(plan, 400); !strings.Contains(next, "without --then-restart") {
+		t.Fatalf("split %q", next)
+	}
 }
 
 // Home Assistant answers a multi-target install only after the slowest one:
@@ -234,15 +336,20 @@ func TestThenRestartOneAskCoversBothWrites(t *testing.T) {
 }
 
 // A chat app's tool call can't wait through the follow-up: a flagged plan
-// is refused there before anything is asked or sent.
+// is refused there before anything is asked or sent, and the computer's
+// plan stays; no confirmation form asks for it.
 func TestThenRestartRefusedInAChatApp(t *testing.T) {
 	h := newWriteHarness(t, thenRestartHA("valid"))
 	plan := h.plan(thenRestartArgs...).Plan
 	var out bytes.Buffer
+	srv := &mcpServer{paths: h.paths}
+	if stored, _, ok := srv.formPlan(map[string]json.RawMessage{"plan_id": must(json.Marshal(plan.ID))}); ok {
+		t.Fatalf("a form would ask for %s", stored.ID)
+	}
 	exit := applyVerb(&verbCall{out: &out, err: io.Discard}, h.paths, []string{"--plan", plan.ID, "--confirm", plan.Code})
 	var env verbTestEnvelope
-	if err := json.Unmarshal(out.Bytes(), &env); err != nil || exit != verbExitRefused || env.Error == nil || env.Error.Code != thenRestartRefused || len(h.posts()) != 0 {
-		t.Fatalf("exit %d error %+v posts %v (%v)", exit, env.Error, h.posts(), err)
+	if err := json.Unmarshal(out.Bytes(), &env); err != nil || exit != verbExitRefused || env.Error == nil || env.Error.Code != thenRestartRefused || len(h.posts()) != 0 || len(h.planFiles()) != 1 {
+		t.Fatalf("exit %d error %+v posts %v plans %v (%v)", exit, env.Error, h.posts(), h.planFiles(), err)
 	}
 }
 

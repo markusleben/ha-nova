@@ -5,21 +5,24 @@
 //   npm run testbed:up
 //   node scripts/e2e/testbed/then-restart.mjs
 //
-// Installs the HACS stand-in first (hacs-stand-in/: update entities on
-// platform hacs; one of them never finishes), which restarts Home Assistant
-// once to load it; on a fresh bed only (its updates must still be pending).
-// Then two plans, each confirmed with ONE tap:
-//   - the update that never finishes: the CLI stops before the restart
-//     (FOLLOW_UP_STOPPED) and Home Assistant is not restarted;
+// Installs the Marketplace stand-in first (marketplace-stand-in/: update
+// entities on platform marketplace; one of them never arrives), which
+// restarts Home Assistant once to load it; on a fresh bed only (its updates
+// must still be pending). Then two plans, each confirmed with ONE tap:
+//   - the update that never arrives: its install is sent once, the CLI stops
+//     before the restart (FOLLOW_UP_STOPPED, that update's row unverified),
+//     and Home Assistant is not restarted;
 //   - two updates: both arrive, check_config is valid, and Home Assistant
-//     restarts exactly once; no second question on the phone.
+//     restarts exactly once; no second question on the phone. A lost answer
+//     to the restart (OUTCOME_UNKNOWN) passes only when the bed itself saw
+//     exactly that one restart and both new versions.
 // Restarts the bed's Home Assistant: run it last. PASS/FAIL lines; exits
 // non-zero on any FAIL.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { haState as state, standIn, starts } from "./hacs-stand-in/install.mjs";
+import { attempts, haState as state, standIn, starts } from "./marketplace-stand-in/install.mjs";
 import { approve, cli, failures, fixture, link, noExtraPushes, report, resetPushes } from "./phone.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -53,20 +56,26 @@ try {
   await link("ios");
 
   let before = starts();
-  const stuck = await planAndTap("an update that never finishes", ["update.bed_broken_update"]);
+  const stuck = await planAndTap("an update that never arrives", ["update.bed_broken_update"]);
   await sleep(3000);
-  report("an update that never finishes: stopped before the restart, Home Assistant not restarted",
-    stuck.code === 6 && stuck.out.error?.code === "FOLLOW_UP_STOPPED" && starts() === before && (await state("update.bed_broken_update")).state === "on"
-      ? [] : [`exit ${stuck.code}, error ${JSON.stringify(stuck.out.error)}, starts ${starts()} (was ${before})`]);
+  const row = (stuck.out.verification ?? []).find((r) => r.entity_id === "update.bed_broken_update");
+  report("an update that never arrives: sent once, stopped before the restart, Home Assistant not restarted",
+    stuck.code === 6 && stuck.out.error?.code === "FOLLOW_UP_STOPPED" && row?.outcome === "unverified" && attempts("bed_broken") === 1 &&
+      starts() === before && (await state("update.bed_broken_update")).state === "on"
+      ? [] : [`exit ${stuck.code}, error ${JSON.stringify(stuck.out.error)}, row ${JSON.stringify(row)}, attempts ${attempts("bed_broken")}, starts ${starts()} (was ${before})`]);
 
   before = starts();
   const both = await planAndTap("two updates", ["update.bed_frigate_update", "update.bed_mushroom_update"]);
-  report("two updates: both verified, then the restart", both.code === 0 && both.out.status === "verified" && both.out.verification?.length === 2 && both.out.verification.every((r) => r.outcome === "verified")
+  const answered = both.code === 0 && both.out.status === "verified" && both.out.verification?.length === 2 && both.out.verification.every((r) => r.outcome === "verified");
+  const lost = both.code === 7 && both.out.error?.code === "OUTCOME_UNKNOWN";
+  report("two updates: both verified, then the restart (or its answer lost)", answered || lost
     ? [] : [`exit ${both.code}, status ${both.out.status}, error ${JSON.stringify(both.out.error)}, rows ${JSON.stringify(both.out.verification)}`]);
   await waitFor("Home Assistant back after the restart", async () => starts() === before + 1 && (await state("update.bed_mushroom_update")).state === "off", 240_000).catch(() => null);
   const frigate = await state("update.bed_frigate_update"), mushroom = await state("update.bed_mushroom_update");
-  report("Home Assistant restarted exactly once and kept both updates", starts() === before + 1 && frigate.state === "off" && mushroom.state === "off"
-    ? [] : [`starts ${starts()} (was ${before}), frigate ${frigate.state}, mushroom ${mushroom.state}`]);
+  report("Home Assistant restarted exactly once, each install sent once, both updates kept",
+    starts() === before + 1 && attempts("bed_frigate") === 1 && attempts("bed_mushroom") === 1 &&
+      frigate.attributes?.installed_version === "5.1.0" && mushroom.attributes?.installed_version === "4.1.0"
+      ? [] : [`starts ${starts()} (was ${before}), attempts ${attempts("bed_frigate")}/${attempts("bed_mushroom")}, frigate ${frigate.attributes?.installed_version}, mushroom ${mushroom.attributes?.installed_version}`]);
   await noExtraPushes();
 } catch (err) {
   report("then-restart lane ran to the end", [err.message]);

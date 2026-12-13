@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -48,10 +49,18 @@ func (e *tierEngine) thenRestartRefusal(env *verbEnvelope, req planCallRequest, 
 		env.Tier = tierRefused.String()
 		return refusedWith(thenRestartRefused, "refused ("+thenRestartRefused+"): "+why, thenRestartNextPlan)
 	}
-	if spec := e.serviceSpec(restartService); !spec.listed {
-		return e.refuseUnlisted(env, planCallRequest{Service: restartService, Data: map[string]any{}}, spec)
-	}
 	return nil
+}
+
+// thenRestartPlan: the plan file asks for the follow-up, in its request or
+// its action (apply refuses a file where the two disagree).
+func thenRestartPlan(plan storedPlan) bool {
+	return plan.Kind == "call" && (plan.Action.ThenRestart || plan.Request.ThenRestart)
+}
+
+// thenRestartChat: a chat app's tool call can't wait through the follow-up.
+func thenRestartChat() error {
+	return refusedWith(thenRestartRefused, "refused ("+thenRestartRefused+"): a chat app can't run the restart with the install yet", thenRestartNextPlan)
 }
 
 func thenRestartWhy(e *tierEngine, req planCallRequest, targets []verbTarget) string {
@@ -69,8 +78,8 @@ func thenRestartWhy(e *tierEngine, req planCallRequest, targets []verbTarget) st
 	frozen := []string{}
 	for _, t := range targets {
 		frozen = append(frozen, t.EntityID)
-		if t.By != "exact" {
-			return "every target must be named by its entity id"
+		if domain, _ := splitID(t.EntityID); t.By != "exact" || domain != "update" {
+			return "every target must be an update named by its entity id"
 		}
 	}
 	if slices.Sort(frozen); !slices.Equal(named, frozen) {
@@ -102,6 +111,42 @@ func (e *tierEngine) restartStep() {
 	e.raise(level, tierReason{Code: code, Via: restartService})
 }
 
+// restartAlone rates the restart again as a plan of its own is rated
+// (computeCallPlan), on a walk budget of its own: the install's walk can't
+// use up the nodes that would find what the restart sets off. Its refusal
+// refuses the combined plan; its tier, reasons, gaps, and evidence join it,
+// never lowering it.
+func (e *tierEngine) restartAlone(env *verbEnvelope) error {
+	req := planCallRequest{Service: restartService, Data: map[string]any{}}
+	alone := newTierEngine(e.s)
+	alone.warmCallReads(req)
+	alone.loadRegistry()
+	spec := alone.serviceSpec(restartService)
+	switch {
+	case !spec.listed:
+		return alone.refuseUnlisted(env, req, spec)
+	case spec.responseOnly:
+		return refuse(env, tierReason{Code: reasonResponseOnly, Via: restartService})
+	case alone.targetRequired(req, spec):
+		return refuse(env, tierReason{Code: reasonTargetRequired, Via: restartService})
+	}
+	if refusal := alone.evaluate(req, nil); refusal != nil {
+		return refuse(env, *refusal)
+	}
+	for _, r := range alone.reasons {
+		level := alone.levels[r.key()]
+		if r.EntityID == "" && r.Via == "" { // the restart's own reason, named as restartStep names it
+			r.Via = restartService
+		}
+		e.raise(level, r)
+	}
+	e.raise(alone.level, tierReason{})
+	e.complete = e.complete && alone.complete
+	maps.Copy(e.basis, alone.basis)
+	e.lost = append(e.lost, alone.lost...)
+	return nil
+}
+
 // executeThenRestart: the install, the per-target check, check_config, and
 // the restart, each at most once. The targets decide whether the install
 // went through: Home Assistant answers a multi-target install only after the
@@ -110,10 +155,7 @@ func executeThenRestart(s *relaySession, e *tierEngine, env *verbEnvelope, actio
 	sent := false
 	defer afterSend(&sent, env, &err)
 	lang := s.language()
-	want := map[string]string{}
-	for _, id := range action.EntityIDs {
-		want[id] = e.states[id].str("latest_version")
-	}
+	want := installWant(e, action)
 	s.renewBudget()
 	sent = true
 	result, err := s.coreOnce(servicePath(action.Service, false), serviceBody(action))
@@ -122,16 +164,23 @@ func executeThenRestart(s *relaySession, e *tierEngine, env *verbEnvelope, actio
 	case errors.As(err, &unknown): // it may have run: the targets decide
 	case err != nil:
 		return nothingSent(err)
-	case rejectedStatuses[result.status]:
-		return &verbFailure{exit: verbExitUnverified, status: "failed", code: "SERVICE_REJECTED",
-			message: fmt.Sprintf("Home Assistant rejected the install (HTTP %d): %s", result.status, truncate(string(result.body), 300)),
-			next:    "Nothing ran and Home Assistant wasn't restarted; check the updates and plan again."}
-	default:
-		if failure := marketplaceRejected(s, env, action, result); failure != nil {
+	case result.status >= 400:
+		if failure := marketplaceRejected(s, env, action, result); failure != nil { // one target: it never ran
 			return failure
 		}
+		if rejectedStatuses[result.status] && len(action.EntityIDs) == 1 {
+			return &verbFailure{exit: verbExitUnverified, status: "failed", code: "SERVICE_REJECTED",
+				message: fmt.Sprintf("Home Assistant rejected the install (HTTP %d): %s", result.status, truncate(string(result.body), 300)),
+				next:    "Nothing ran and Home Assistant wasn't restarted; check the update and plan again."}
+		}
+		// Several targets: Home Assistant reports the first failure, and the
+		// others may have run. One read each says which arrived; no restart.
+		rows, _ := pollInstalled(s, want, 0)
+		env.Verification = rows
+		return followUpStopped(confirmT(lang, "then_restart.rejected"),
+			fmt.Sprintf("Home Assistant answered the install with HTTP %d (%s); some updates may have run", result.status, truncate(string(result.body), 300)))
 	}
-	rows, missing := pollInstalled(s, want)
+	rows, missing := pollInstalled(s, want, thenRestartBudget)
 	env.Verification = rows
 	if len(missing) > 0 {
 		names := []string{}
@@ -161,6 +210,19 @@ func executeThenRestart(s *relaySession, e *tierEngine, env *verbEnvelope, actio
 	return nil
 }
 
+// installWant: the version each update target should reach: the planned
+// one, else the latest it showed at plan time.
+func installWant(e *tierEngine, action planAction) map[string]string {
+	want := map[string]string{}
+	for _, id := range action.EntityIDs {
+		want[id] = e.states[id].str("latest_version")
+		if v, _ := action.Data["version"].(string); v != "" {
+			want[id] = v
+		}
+	}
+	return want
+}
+
 func followUpStopped(say, message string) *verbFailure {
 	return &verbFailure{exit: verbExitUnverified, status: "failed", code: thenRestartStopped, say: say,
 		message: message + "; Home Assistant was not restarted",
@@ -168,9 +230,9 @@ func followUpStopped(say, message string) *verbFailure {
 }
 
 // pollInstalled reads every target fresh each round until each reports the
-// frozen version, idle and no longer pending, or the budget ends; missing
-// names those that never did.
-func pollInstalled(s *relaySession, want map[string]string) (rows []verifyRow, missing []string) {
+// frozen version, idle and no longer pending, or the budget ends (0: one
+// round); missing names those that never did, and each row says why.
+func pollInstalled(s *relaySession, want map[string]string, budget time.Duration) (rows []verifyRow, missing []string) {
 	ids := slices.Sorted(func(yield func(string) bool) {
 		for id := range want {
 			if !yield(id) {
@@ -178,19 +240,22 @@ func pollInstalled(s *relaySession, want map[string]string) (rows []verifyRow, m
 			}
 		}
 	})
-	until := time.Now().Add(thenRestartBudget)
+	until := time.Now().Add(budget)
 	for {
 		s.renewBudget()
 		rows, missing = nil, nil
 		for _, id := range ids {
 			by := time.Now().Add(relaySessionRequestTimeout)
-			if by.After(until) {
+			if budget > 0 && by.After(until) {
 				by = until
 			}
 			st, err := s.stateFresh(id, by)
-			row := verifyRow{EntityID: id, Expect: "installed_version " + want[id], Outcome: "verified"}
-			if st != nil {
-				row.Observed = st.str("installed_version")
+			row := verifyRow{EntityID: id, Expect: "installed_version " + want[id] + ", state off, in_progress false", Outcome: "verified"}
+			switch {
+			case err != nil || st == nil:
+				row.Note = fmt.Sprintf("couldn't read it: %v", err)
+			default:
+				row.Observed = fmt.Sprintf("installed_version %s, state %s, in_progress %v", st.str("installed_version"), st.state(), st.attr("in_progress"))
 			}
 			if err != nil || st == nil || st.str("installed_version") != want[id] || st.state() != "off" || st.attr("in_progress") != false {
 				row.Outcome = "unverified"

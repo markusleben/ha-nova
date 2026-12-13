@@ -182,6 +182,9 @@ func applyPlan(paths runtimePaths, opts verbOptions, id, code string, noSnapshot
 		return fail(refused("SERVER_MISMATCH", fmt.Sprintf("plan %s belongs to server %q, not %q", id, peek.Server, opts.server)))
 	}
 	opts.server, opts.serverSet = peek.Server, true
+	if thenRestartPlan(peek) && opts.call != nil && !opts.call.terminal { // before the claim: the computer's plan stays
+		return fail(thenRestartChat())
+	}
 	s, err := newApplySession(paths, opts, peek)
 	if err != nil {
 		return fail(err)
@@ -209,7 +212,7 @@ func applyPlan(paths runtimePaths, opts verbOptions, id, code string, noSnapshot
 	// request are re-validated exactly as a fresh plan would be.
 	valid := err == nil && timeErr == nil && plan.ID == id && plan.SchemaVersion >= 1 &&
 		(plan.Channel == channelChat || plan.Channel == channelForm || humanChannel(plan.Channel) || plan.SchemaVersion < planSchemaVersion)
-	isCall := valid && plan.Kind == "call" && config == nil && request.validate() == nil
+	isCall := valid && plan.Kind == "call" && config == nil && request.validate() == nil && request.ThenRestart == plan.Action.ThenRestart
 	isConfig := valid && config != nil && config.Op == plan.Kind && config.ConfigID != "" && config.validate() == nil
 	isRooms := valid && plan.Kind == "rooms" && config == nil && plan.RoomsRequest != nil && plan.RoomsRequest.validate() == nil
 	isRaw := valid && plan.Kind == "raw" && config == nil && plan.RoomsRequest == nil && validateRawRequests(plan.RawRequests) == nil
@@ -222,8 +225,8 @@ func applyPlan(paths runtimePaths, opts verbOptions, id, code string, noSnapshot
 			consumed = false
 		}
 		return fail(chatPlanFailure(plan))
-	case isCall && plan.Action.ThenRestart && opts.call != nil && !opts.call.terminal: // a chat app's tool call can't wait through the follow-up
-		return fail(refusedWith(thenRestartRefused, "refused ("+thenRestartRefused+"): a chat app can't run the restart with the install yet", thenRestartNextPlan))
+	case isCall && plan.Action.ThenRestart && opts.call != nil && !opts.call.terminal: // swapped in since the peek
+		return fail(thenRestartChat())
 	case isCall && staticRefusal(request) != nil:
 		return fail(refuse(&env, *staticRefusal(request)))
 	case !verbNow().Before(expires):

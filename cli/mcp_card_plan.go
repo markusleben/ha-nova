@@ -30,7 +30,7 @@ func cardPlanFields(e *tierEngine, env *verbEnvelope, plan storedPlan) {
 		env.Reason = reasons[0]
 	}
 	env.Button = sayGoal(e, env, plan, "").button(lang)
-	env.Ready = plan.Kind == "call" && len(plan.Action.EntityIDs) > 0
+	env.Ready = plan.Kind == "call" && len(plan.Action.EntityIDs) > 0 && !plan.Action.ThenRestart
 	domain, _ := splitID(plan.Action.Service)
 	for _, d := range env.Deltas {
 		if len(env.Rows) == cardRowsMax {

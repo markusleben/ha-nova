@@ -239,6 +239,11 @@ func computeCallPlan(s *relaySession, env *verbEnvelope, req planCallRequest) (*
 	if refusal := e.evaluate(req, targets); refusal != nil {
 		return e, storedPlan{}, refuse(env, *refusal) // e: call's no-op check (noChangeCall)
 	}
+	if req.ThenRestart {
+		if failure := e.restartAlone(env); failure != nil {
+			return nil, storedPlan{}, failure
+		}
+	}
 	plan, err := buildCallPlan(e, env, req, targets)
 	return e, plan, err
 }

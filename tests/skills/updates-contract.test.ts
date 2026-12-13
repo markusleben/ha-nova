@@ -102,22 +102,23 @@ describe("updates contract", () => {
     expect(updatesSkill).toContain(
       "Everything else (Core, OS, Supervisor, Apps, firmware, excluded items) stays its own confirmed step with its own gates, installed sequentially, verifying each before the next",
     );
-    expect(updatesSkill).toContain(
-      "never part of the one batch confirmation",
-    );
-    expect(updatesSkill).toContain("no `MARKETPLACE_WARNING`, no breaking changes or risk.");
+    expect(updatesSkill).toContain("`state: on`, `in_progress: false`, not skipped, no `MARKETPLACE_WARNING`, no breaking changes or risk");
+    // A target whose pin can't be read stays out; the CLI never rechecks pins.
+    expect(updatesSkill).toContain("EXCLUDE repositories with a `selected_tag` or unread info");
     // Home Assistant surfaces only the first failure of a multi-target install.
     expect(updatesSkill).toContain("reports only the FIRST failure of a multi-target install: step 6 checks every target");
     // One confirmation covers check_config and one restart; the CLI never
     // restarts after a failed check.
-    expect(updatesSkill).toContain("add `--then-restart` (shell only; a chat app offers ONE restart at the end)");
+    expect(updatesSkill).toContain("With an integration (`category: integration`) in the batch, add `--then-restart` (shell only)");
     expect(updatesSkill).toContain("sent only once every target arrived and the configuration is valid");
+    // One restart decision at the end of the flow, never a second restart.
+    expect(updatesSkill).toContain("`--then-restart` succeeded or exit 7 → no restart offer");
     expect(updatesSkill).toContain("`FOLLOW_UP_STOPPED`: Home Assistant was NOT restarted");
+    expect(updatesSkill).toContain("only once fresh reads show every update arrived and `check_config` valid");
+    expect(updatesSkill).toContain("No flag: ONE restart offer for verified integrations");
     expect(updatesSkill).toContain("never restart again");
+    expect(updatesSkill).not.toContain("offer the restart as a separate confirmed step");
     // Pinned HACS repos keep reporting pending — a batch never overrides a pin.
-    expect(updatesSkill).toContain(
-      "EXCLUDE repositories with a `selected_tag`",
-    );
     expect(updatesSkill).toContain(
       "before ANY install — single or batched",
     );

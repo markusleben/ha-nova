@@ -125,6 +125,8 @@ func windowSplit(plan storedPlan, lines int) string {
 	switch {
 	case plan.Kind == "raw":
 		items = len(plan.RawRequests) - len(rawCopies(plan.RawRequests))
+	case plan.Kind == "call" && plan.Action.ThenRestart && len(plan.Action.EntityIDs) > 1: // several restarts would be worse than one long ask
+		return fmt.Sprintf("Nothing changed. Plan the install again without --then-restart as several plans of at most %d updates each, one after another, each with its own confirmation; once every update is installed, plan the restart as one step of its own. Tell the user why there are several.", windowSplitSize(len(plan.Action.EntityIDs), lines))
 	case plan.Kind == "call" && plan.ConfigAction == nil:
 		items, what = len(plan.Action.EntityIDs), "targets"
 	}
@@ -431,7 +433,7 @@ func humanPlan(paths runtimePaths, opts verbOptions, id string, noSnapshot bool,
 	}
 	plan, err := readPlanFile(filepath.Join(planDir(paths), id+".json"))
 	expires, timeErr := time.Parse(time.RFC3339, plan.ExpiresAt)
-	if err != nil || timeErr != nil || plan.ID != id || plan.Tier != tierTyped.String() || plan.Channel != channel ||
+	if err != nil || timeErr != nil || plan.ID != id || plan.Tier != tierTyped.String() || plan.Channel != channel || plan.Request.ThenRestart != plan.Action.ThenRestart ||
 		plan.SchemaVersion != planSchemaVersion || !verbNow().Before(expires) || expires.After(verbNow().Add(planTTL+time.Minute)) ||
 		opts.serverSet && opts.server != plan.Server ||
 		noSnapshot && !plan.SnapshotFailed {

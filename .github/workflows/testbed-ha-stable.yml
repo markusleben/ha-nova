@@ -10,7 +10,7 @@ name: Test bed vs HA stable
 # its warning never accepted for a person's account), then the scenario eval
 # (scenarios.mjs: a pass rate per capability area; a change planned at the
 # wrong tier fails it; scenario-eval-<version> artifact and job-summary
-# table), then the update follow-up (then-restart.mjs: a HACS stand-in's
+# table), then the update follow-up (then-restart.mjs: a Marketplace stand-in's
 # install, check_config, and one restart under one tap; it restarts Home
 # Assistant, so it runs last). A WARN row in any lane fails the run: a skipped part is no evidence. Outcomes, on the default branch:
 #   - stable == pin, green          -> nothing to do

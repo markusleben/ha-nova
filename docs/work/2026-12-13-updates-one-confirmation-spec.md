@@ -22,16 +22,16 @@ Date: 2026-12-13. Issues: #1387 (batch safe Marketplace/HACS updates), #1389 (co
 ### Plan
 
 - New flag `--then-restart` on `plan call` and `call` (CLI only). `planCallRequest.ThenRestart` and `planAction.ThenRestart` (`json:"then_restart,omitempty"`): the action is hashed, so the follow-up is part of the confirmed plan.
-- Eligibility fails closed; anything else is refused before a plan is stored (`THEN_RESTART_UNSUPPORTED`, exit 4, naming why): service `update.install`; targets named as exact entity ids only (no `--match`, `--area`, `--device`), every named id frozen; no service data and no `--response`; every target readable, platform `hacs` or `marketplace`, `state: on`, `in_progress: false`, a nonempty `latest_version`, install bit set. The registry identity and the HACS pin (`selected_tag`, from the repository info) stay the skill's pre-send checks, as today; an item whose eligibility can't be established never joins the batch.
-- Chat apps can't pass it: the tool schema has no such argument, and both MCP servers refuse a flagged plan at apply, at every level, before anything is asked (fail closed). `mcpParityRoutes` names both flags as computer only.
-- Tier: the highest of its steps. The install is typed (`HACS_INSTALL`); the restart is evaluated exactly as a standalone targetless `homeassistant.restart` call (service listed, `targetless`, the call set marked as for a targetless call, listener scan, own-App check), never lower than either step alone.
+- Eligibility fails closed; anything else is refused before a plan is stored (exit 4, naming why; `THEN_RESTART_UNSUPPORTED` once the call itself is valid, while a call that is wrong without the flag keeps its own refusal): service `update.install`; `update.*` targets named as exact entity ids only (no `--match`, `--area`, `--device`), every named id frozen; no service data and no `--response`; every target readable, platform `hacs` or `marketplace`, `state: on`, `in_progress: false`, a nonempty `latest_version`, install bit set. The registry identity and the HACS pin (`selected_tag`, from the repository info) stay the skill's checks right before planning, as today; an item whose pin can't be read never joins the batch. After the tap the CLI rechecks state, versions, platform, device, and features (drift), not pins or the registry `unique_id`.
+- Chat apps can't pass it: the tool schema has no such argument, and both MCP servers refuse a flagged plan at apply, at every level, before anything is asked and before the plan is claimed, so the computer's plan stays (fail closed); no confirmation form or card is offered for it. A plan file whose request and action disagree on the flag is invalid. `mcpParityRoutes` names both flags as computer only.
+- Tier: the highest of its steps. The install is typed (`HACS_INSTALL`); the restart is rated inside the install's walk and again exactly as a standalone targetless `homeassistant.restart` plan, on a walk budget of its own (service shape, `targetless`, listener scan, own-App check): its refusal refuses the combined plan, and its tier, reasons, gaps, and evidence join it, never lower than either step alone.
 - Gate requests (`gateFirstRequests`): the install request, then the restart request, built by the same function the executor sends with. One ask, one grant for both.
 
 ### Apply (after the install, in a new `cli/update_then_restart.go`)
 
 Both writes go out at most once and never re-ask: a missing or expired grant (428) is a definitive "not sent", not a second confirmation.
 
-1. The install. Refused before Home Assistant (held, Relay error): nothing was sent. Rejected (400/404/422) or the Marketplace warning: stop. Any other answer, a lost one included, may mean some or all installs ran: Home Assistant answers a multi-target install only after the slowest one, often after the Relay stopped waiting. The targets decide (step 2), never the answer.
+1. The install. Refused before Home Assistant (held, Relay error): nothing was sent. One target rejected (400/404/422) or the Marketplace warning: nothing ran, stop. Several targets and any error status (the warning included): Home Assistant names only the first failure and others may have run; one read per target fills the rows, stop. Any other answer, a lost one included, may mean some or all installs ran: Home Assistant answers a multi-target install only after the slowest one, often after the Relay stopped waiting. The targets decide (step 2), never the answer.
 2. Poll every target (fresh reads each round, no carried-over results) until each has `installed_version` equal to the `latest_version` the plan froze (its drift basis binds it), `in_progress: false`, `state: off`; one bounded budget (90 s). A target missing, unread, or not there by then: stop.
 3. `POST /api/config/core/check_config`, added as one exact shape to the read allowlist (`checkReadOnlyRequest`; it validates and changes nothing, and `ha_read` already sends it): HTTP 200 with `result: "valid"`, decoded explicitly. Anything else: stop.
 4. The restart, once. Held or refused: not sent. A lost answer (Home Assistant drops the connection while it stops) is `OUTCOME_UNKNOWN` (exit 7): read before anything else, never send again.
@@ -45,12 +45,13 @@ Reuses the envelope: `verification[]` holds one row per target (installed, or wh
 ### Texts (`confirm_strings.en.json`, `.de.json`; names only through `sayText`)
 
 - Preview/window/form/chat: the install's own text, then one new sentence: "Then HA NOVA checks that each update arrived and the configuration is valid, and restarts Home Assistant once. If a check fails, it doesn't restart."
-- Phone: on a gated App the worker's existing two-step ask ("Confirm 2 steps?", then "1. Install … 2. Restart Home Assistant"); without a gate, the CLI's phone title names both steps.
-- Results: done (installed, configuration valid, restart sent); stopped before the restart, with the reason.
+- Phone: on a gated App the worker's existing two-step ask ("Confirm 2 steps?", then "1. Install … 2. Restart Home Assistant"); without a gate, the CLI's phone title names both steps ("Install 2 updates, then restart Home Assistant?"), the body the updates, then the guard.
+- Window too long: the next step asks for install-only plans plus ONE separately confirmed restart, never several flagged plans.
+- Results: done (installed, configuration valid, restart accepted; never "active", which the CLI can't see); stopped before the restart, with the reason; unknown (the restart may have been sent).
 
 ### Skill (`skills/updates/SKILL.md`)
 
-Step 3 replaces "one update per confirmation" with the eligibility rule of Decision 1 and the flag: integrations in the batch (HACS category `integration`, Marketplace integrations) get `--then-restart` (CLI only; chat apps: offer the restart as its own step, as today). Frontend cards and themes need no restart. Step 6: after `--then-restart`, the CLI's `result` is the per-target check; read each row. Word budgets stay (ratchets).
+Step 3 replaces "one update per confirmation" with the eligibility rule of Decision 1 and the flag: a batch with an integration (repository `category: integration`) gets `--then-restart` (CLI only). Step 6 makes the restart one decision at the end: flagged success or exit 7 → no offer; stopped → the restart alone, only once fresh reads prove every update and `check_config`; no flag → one offer for verified integrations. Word budgets stay (ratchets).
 
 ## Compatibility
 
@@ -60,6 +61,8 @@ Step 3 replaces "one update per confirmation" with the eligibility rule of Decis
 
 ## Known limits / follow-ups
 
+- The registry `unique_id` isn't part of the drift basis: an update entity replaced under the same id, platform, device, features, and versions between the skill's read and the tap would pass. The skill reads the registry right before planning.
+
 - Chat apps (`ha_plan` kind call) don't get `then_restart` yet: it changes the tool text and every chat app re-asks for permission once.
 - A general compound plan (ordered steps of any kind with guards between them, #1389 items 1–3) stays out of scope; noted in #1389.
 - Updates slower than the grant window (two minutes from the approval) stop before the restart; the restart is then one more confirmed step.
@@ -67,6 +70,6 @@ Step 3 replaces "one update per confirmation" with the eligibility rule of Decis
 
 ## Tests
 
-- Go (fakes only, no credentials): plan refusals (non-update service, hassio target, any data, --area/--match/--device, idle/in-progress/unread target, chat); tier typed with the restart reason; hash differs with and without the flag and is unchanged for plans without it; gate requests [install, restart]; apply: all targets reach version → check_config → restart sent once with the grant; one target short → no restart; check_config invalid → no restart; deadline → no restart; held install or restart → not sent and no second ask; lost restart answer → exit 7.
+- Go (fakes only, no credentials): plan refusals (non-update service, hassio target, any data, idle/in-progress target, a restart a standalone plan refuses, chat before the claim, request/action disagreement); tier typed with the restart reason; hash differs with and without the flag and is unchanged for plans without it; gate requests [install, restart] and the gate's verdict on each; apply in order install → check_config → restart, the restart sent once with the grant; one target short → no restart; check_config invalid → no restart; several targets with an error status (the Marketplace warning included) → no restart, rows for each; held install or restart → not sent and no second ask; lost restart answer → exit 7; phone title and window split.
 - Texts: catalog parity en/de, window budget with 20 targets.
-- Bed: a HACS stand-in (`scripts/e2e/testbed/hacs-stand-in/`: update entities on platform `hacs`, the two repository reads, one update that never finishes). `then-restart.mjs` (also in `testbed-ha-stable.yml`, last): one tap each; the stuck update stops before the restart, two good ones end in exactly one restart and no second question. `agent-updates.mjs` batch case: an agent following the skill plans ONE `update.install` with `--then-restart`.
+- Bed: a Marketplace stand-in (`scripts/e2e/testbed/marketplace-stand-in/`: a custom `marketplace` integration overriding the built-in one, since Home Assistant 2026.11 removes a custom `hacs` on every start; update entities on platform `marketplace`, `marketplace/info` and `marketplace/repositories/list`, and one update that never arrives, its notes announcing breaking changes). `then-restart.mjs` (also in `testbed-ha-stable.yml`, last): one tap each; the update that never arrives is sent once and stops before the restart, two good ones end in exactly one restart (a lost restart answer passes only when the bed saw exactly that restart) and no second question. `agent-updates.mjs` batch case: an agent following the skill plans exactly one `update.install` for exactly the two safe updates with `--then-restart`, typed, and applies nothing.
