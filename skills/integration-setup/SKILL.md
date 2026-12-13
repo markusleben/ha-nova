@@ -17,7 +17,7 @@ Not handled here:
 - YAML-only integrations (use `ha-nova:yaml-config`)
 - diagnosing setup failures after a flow finishes (use `ha-nova:diagnose`)
 
-Credential-bearing, external/OAuth, and progress steps finish in the Home Assistant UI; this skill never collects secrets in chat.
+Credential-requiring, external/OAuth, and progress steps finish in the Home Assistant UI; this skill never collects secrets in chat.
 
 ## Bootstrap (once per session)
 
@@ -30,7 +30,7 @@ Use response-driven flows. Writes use `ha-nova plan raw --file <requests.json>`,
 - reads: `ha-nova relay core --method GET --path /api/config/config_entries/flow_handlers`; `ha-nova relay ws --data-file <payload-file> --out <file>` with `{"type":"manifest/list"}`, `{"type":"config_entries/flow/progress"}`, or `{"type":"config_entries/get"}`
 - `/api/config/config_entries/flow[/<flow_id>]`: POST start; GET/POST/DELETE by id.
 - `/api/config/config_entries/options/flow[/<flow_id>]`: same methods.
-- Subentries: `/api/config/config_entries/subentries/flow[/<flow_id>]` (POST start; GET/POST/DELETE by id).
+- `/api/config/config_entries/subentries/flow[/<flow_id>]`: same methods.
 - reload: `ha-nova call homeassistant.reload_config_entry --set entry_id=<entry_id>` (typed, like every reload)
 
 Raw request: `{"endpoint":"core","payload":{"method":"POST","path":"<path>","body":{...}}}`. GET/DELETE omit body. Relay-core data is under `.data.body`.
@@ -65,9 +65,9 @@ This iteration follows the shared `../ha-nova/live-schema-preflight.md` contract
 Treat every response as authoritative:
 
 - `menu`: returned options only; selection is the bound confirmation for `{"next_step_id":"<choice>"}`. Resolve a bare number: name the selected option before submitting it (`../ha-nova/confirmation.md` → Interactive Choices).
-- `form`: use only fields returned by the live `data_schema`; preview the full body before submitting. For secrets, never build or submit its body.
+- `form`: use only fields returned by the live `data_schema`; preview the full body before submitting. For required secrets, never build or submit its body; omit others.
 - validation errors: show the returned field errors and stop; never guess a replacement.
-- `external`, `progress`, or a form requesting a password, PIN/code, OAuth grant, key, token, certificate, or private key: DELETE an agent-started transient flow; restart at **Settings > Devices & services**, using the entry's Configure/Reconfigure or subentry control as appropriate. Preserve pre-existing reauth flows and point at their in-progress card. User-started flows are omitted from `config_entries/flow/progress`; the Relay lacks the frontend-origin header for OAuth redirects. Never ask for or echo the secret; never claim completion.
+- `external`, `progress`, or a form requiring a password, PIN/code, OAuth grant, key, token, certificate, or private key: DELETE an agent-started transient flow; restart at **Settings > Devices & services**, using the entry's Configure/Reconfigure or subentry control as appropriate. Preserve pre-existing reauth flows and point at their in-progress card. User-started flows are omitted from `config_entries/flow/progress`; the Relay lacks the frontend-origin header for OAuth redirects. Never ask for or echo the secret; never claim completion.
   For an agent-started OPTIONS or RECONFIGURE flow, DELETE the transient flow; use the entry's Configure control in the UI.
 - `create_entry`: verify. A `next_flow` needs its owning operation's fresh preview; unsupported families stop in the UI.
 - `abort`: report the returned reason. For reauth, only `reason == "reauth_successful"` is a success result, and only after config-entry verification.

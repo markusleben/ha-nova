@@ -18,8 +18,10 @@ fix flows (`ha-nova:health`). Their start, each submit, and by-id GET all use
 Neither family has a universal non-persisting navigation or terminal marker;
 absent `last_step` proves nothing. Preview each call's known effect and any
 unknown outcome before confirmation; never navigate them unconfirmed.
-Secrets, external/progress steps, unknown schemas, and validation errors stop
-in the UI per the owner. A returned `next_flow` needs its owner's fresh
+Required secrets, external/progress steps, unknown schemas, and validation
+errors stop in the UI per the owner. A secret field never gets a value from
+chat: one the step can go without (optional, or hidden by its `visible`
+condition for the chosen values) is left out, as the apply's next step says. A returned `next_flow` needs its owner's fresh
 preview, not inherited confirmation.
 Raw requests are arrays of `{"endpoint":"core","payload":{"method":"POST","path":"<path>","body":{...}},"typed":true}`;
 the owner's consequence assessment decides `typed`, which only raises the tier.

@@ -423,7 +423,7 @@ func secretFlowField(m map[string]any) bool {
 // which would replace the real value (a lock's code, a password).
 const hiddenValueNext = "it holds a value HA NOVA hid, and sending it would replace the real code, password, or key. " +
 	"For a lock's or alarm panel's options, leave out options_domain and options entirely; " +
-	"for a backup, leave out password (the backup gets none); for a setup or options form, stop and send the user to the Home Assistant UI"
+	"for a backup, leave out password (the backup gets none); for a setup or options form, leave that field out where the step can go without it (say it may clear the value), else send the user to the Home Assistant UI"
 
 // holdsHiddenValue: the decoded body carries a hidden marker (decoded, so a
 // \u escape cannot hide one; UseNumber, so 1e1000 still decodes).
