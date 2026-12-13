@@ -102,12 +102,16 @@ func flowSecretSet(body any) string {
 
 // secretFlowValue: value, set under key, is a secret: a non-empty string
 // whose name says so (secretFlowField) or a URL with a password, or a
-// number for a PIN, code, key, or password.
+// number for a PIN, code, key, or password; in a list too.
 func secretFlowValue(key string, value any) bool {
 	name := strings.ToLower(key)
 	switch value := value.(type) {
 	case string:
 		return value != "" && (urlHoldsPassword(value) || secretFlowField(map[string]any{"name": key}))
+	case []any: // a multi-value field
+		return slices.ContainsFunc(value, func(x any) bool { return secretFlowValue(key, x) })
+	case map[string]any:
+		return flowSecretSet(value) != ""
 	case json.Number: // a token or PSK is never a number
 		return secretFlowNames[name] || strings.Contains(name, "password") || strings.Contains(name, "passphrase") ||
 			slices.ContainsFunc(secretFlowSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })

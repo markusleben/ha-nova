@@ -448,7 +448,8 @@ const hiddenValueNext = "it holds a value HA NOVA hid, and sending it would repl
 	"for a backup, leave out password (the backup gets none); for a setup or options form, leave that field out where the step can go without it (say it may clear the value), else send the user to the Home Assistant UI"
 
 // holdsHiddenValue: the decoded body carries a hidden marker (decoded, so a
-// \u escape cannot hide one; UseNumber, so 1e1000 still decodes).
+// \u escape cannot hide one; UseNumber, so 1e1000 still decodes), also
+// URL-escaped (holdsHidden).
 func holdsHiddenValue(body []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.UseNumber()
@@ -457,5 +458,5 @@ func holdsHiddenValue(body []byte) bool {
 		return false // not JSON: the Relay rejects it
 	}
 	plain, err := marshalPlain(v)
-	return err != nil || bytes.Contains(plain, []byte(secretHidden)) || bytes.Contains(plain, []byte(phoneSecretHidden))
+	return err != nil || holdsHidden(string(plain))
 }

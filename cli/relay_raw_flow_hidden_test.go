@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,10 +33,95 @@ func TestMaskURLPassword(t *testing.T) {
 		"rtsp://admin@cam/stream":                                 "rtsp://admin@cam/stream",
 		"http://cam/snapshot.jpg":                                 "http://cam/snapshot.jpg",
 		"not an address":                                          "not an address",
+		"http://u:pw@cam/?next=rtsp://a:b@cam2":                   h,
+		"rtsp://cam:554/stream@main":                              "rtsp://cam:554/stream@main",
+		"http://proxy/?to=rtsp://a:b@cam":                         h,
+		"rtsp://u:" + h + "@cam/s":                                "rtsp://u:" + h + "@cam/s",
+		"rtsp://u:pw:" + h + "@cam":                               h,
+		"rtsp://u:" + h + "@x:pw@cam":                             h,
 	} {
-		if got, _ := maskURLPassword(in); got != want {
+		got, _ := maskURLPassword(in)
+		if got != want {
 			t.Errorf("%q: got %q want %q", in, got, want)
 		}
+		if again, did := maskURLPassword(got); again != got || did {
+			t.Errorf("%q: a second pass changed %q to %q", in, got, again)
+		}
+	}
+}
+
+// A hidden value sent back stays refused URL-escaped too, in a list as
+// well; a password in a list is a secret set in a chat.
+func TestHiddenValueEscapedOrInAList(t *testing.T) {
+	for _, marker := range []string{url.QueryEscape(secretHidden), url.PathEscape(secretHidden), url.QueryEscape(url.QueryEscape(secretHidden))} {
+		body := `{"method":"POST","path":"/api/config/config_entries/options/flow/o1","body":{"mirrors":["rtsp://m:` + marker + `@mirror/a"]}}`
+		if !holdsHiddenValue([]byte(body)) {
+			t.Errorf("%s: not seen", marker)
+		}
+		if refusal := flowHiddenValueSent(runtimePaths{}, "core", []byte(body)); refusal == nil || !strings.Contains(refusal.Error(), "mirrors") {
+			t.Errorf("%s: %v", marker, refusal)
+		}
+	}
+	if holdsHiddenValue([]byte(`{"body":{"note":"100% (hidden)"}}`)) {
+		t.Error("a stray % is no marker")
+	}
+	if field := flowSecretSet(map[string]any{"mirrors": []any{"rtsp://mirror/b", "rtsp://m:l1stpw@mirror/a"}}); field != "mirrors" {
+		t.Errorf("a password in a list: %q", field)
+	}
+}
+
+// A form Home Assistant NOVA or the NOVA App already hid counts the same
+// as one it hides: a masked address or a whole marker under any name, and
+// a default that equals its suggestion only after hiding.
+func TestFormHiddenFieldsAfterHiding(t *testing.T) {
+	masked := "rtsp://admin:" + secretHidden + "@cam/s"
+	schema, _ := json.Marshal([]any{
+		map[string]any{"name": "stream_source", "description": map[string]any{"suggested_value": masked}},
+		map[string]any{"name": "template", "description": map[string]any{"suggested_value": secretHidden}},
+		map[string]any{"name": "still", "default": masked, "description": map[string]any{"suggested_value": masked}},
+		map[string]any{"name": "host", "default": "cam", "description": map[string]any{"suggested_value": "cam"}},
+	})
+	fields, err := decodeOrdered(json.NewDecoder(strings.NewReader(string(schema))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(formHiddenFields(fields.([]any)))
+	if string(got) != `[["stream_source"],["template"],["still"]]` {
+		t.Fatalf("hidden %s", got)
+	}
+}
+
+// A plan's earlier item that shows a flow's form leaves the next item,
+// which leaves out a field whose stored value it may lose, unsent: its
+// preview didn't say so. A step whose preview said so is sent.
+func TestPlanRawFlowLeftOutAfterAnEarlierItem(t *testing.T) {
+	paths, sent := rawRelay(t, map[string]func(map[string]any) any{
+		"POST /api/config/config_entries/options/flow": func(map[string]any) any {
+			return map[string]any{"status": 200, "body": cameraForm("o1")}
+		},
+		"POST /api/config/config_entries/options/flow/o1": func(map[string]any) any {
+			return map[string]any{"status": 200, "body": map[string]any{"type": "create_entry", "flow_id": "o1"}}
+		},
+	})
+	start := `{"endpoint":"core","payload":{"method":"POST","path":"/api/config/config_entries/options/flow","body":{"handler":"e1"}}}`
+	step := `{"endpoint":"core","payload":{"method":"POST","path":"/api/config/config_entries/options/flow/o1","body":{"framerate":5}}}`
+	_, env := planRaw(t, paths, "["+start+","+step+"]")
+	if strings.Contains(env.Say, "May clear") {
+		t.Fatalf("no form yet: %q", env.Say)
+	}
+	exit, env := applyRaw(t, paths, env)
+	if exit == 0 || env.Error == nil || !strings.Contains(env.Error.Message, `stored value HA NOVA hid for "`) || !strings.Contains(env.Error.Message, "the preview didn't say so") {
+		t.Fatalf("left out unseen: exit %d %+v", exit, env.Error)
+	}
+	if calls := strings.Join(sent(), " | "); strings.Contains(calls, "/options/flow/o1") {
+		t.Fatalf("sent %s", calls)
+	}
+	exit, env = planRaw(t, paths, "["+step+"]")
+	if exit != verbExitConfirmation || !strings.Contains(env.Say, "May clear the stored value of") {
+		t.Fatalf("preview: exit %d %q", exit, env.Say)
+	}
+	if exit, env = applyRaw(t, paths, env); exit != 0 || !strings.Contains(strings.Join(sent(), " | "), "POST /api/config/config_entries/options/flow/o1") {
+		t.Fatalf("said in the preview: exit %d %+v", exit, env.Error)
 	}
 }
 
@@ -164,7 +250,8 @@ func TestPlanRawDeclaredStepAndAHiddenValue(t *testing.T) {
 	}
 	_, env := planRaw(t, paths, start(`{"framerate":5}`))
 	exit, env := applyRaw(t, paths, env)
-	if exit == 0 || env.Error == nil || !strings.Contains(env.Error.Message, "holds a stored value HA NOVA hid for stream_source") {
+	if exit == 0 || env.Error == nil || !strings.Contains(env.Error.Message, "holds a stored value HA NOVA hid for stream_source") ||
+		!strings.Contains(env.Error.Message, "start the dialog again without declared steps") {
 		t.Fatalf("declared step leaving it out: exit %d %+v", exit, env.Error)
 	}
 	if calls := strings.Join(sent(), " | "); !strings.Contains(calls, "DELETE /api/config/config_entries/flow/d1") || strings.Contains(calls, "POST /api/config/config_entries/flow/d1") {

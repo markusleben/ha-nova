@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -40,17 +39,91 @@ func urlHoldsPassword(text string) bool {
 // only, so it may hide more than an address with a password.
 var embeddedUserinfo = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]*://[^\s/?#@]*:[^\s@]*@`)
 
+// maskedUserinfo: the userinfo of an address whose password HA NOVA or the
+// NOVA App hid already, so a second pass leaves it as it is.
+var maskedUserinfo = regexp.MustCompile(`://[^\s/?#@:]*:` + regexp.QuoteMeta(secretHidden) + `@`)
+
 // shownWithPassword: text holds an address with a password, read as
-// broadly as anything that may show one.
+// broadly as anything that may show one; one whose password is hidden
+// already doesn't. An address Go parses cleanly without a user is looked
+// at after its host only (rtsp://cam:554/stream@main is no password).
 func shownWithPassword(text string) bool {
-	return urlHoldsPassword(text) || embeddedUserinfo.MatchString(urlDropped.Replace(text))
+	text = maskedUserinfo.ReplaceAllLiteralString(text, "://")
+	if urlHoldsPassword(text) {
+		return true
+	}
+	text = urlDropped.Replace(text)
+	if u, err := url.Parse(text); err == nil && u.User == nil && u.Host != "" {
+		if start := strings.Index(text, "://") + 3; start >= 3 && strings.EqualFold(text[:start-3], u.Scheme) {
+			end := len(text)
+			if i := strings.IndexAny(text[start:], "/?#"); i >= 0 {
+				end = start + i
+			}
+			text = text[end:]
+		}
+	}
+	return embeddedUserinfo.MatchString(text)
+}
+
+// holdsHidden: text carries a marker HA NOVA hid a value with, also
+// URL-escaped (%XX, + for a space) as a form or query reads it.
+func holdsHidden(text string) bool {
+	for _, marker := range []string{secretHidden, phoneSecretHidden} {
+		if strings.Contains(text, marker) || strings.Contains(unescaped(text), marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// unescaped: text with each %XX and + decoded, again until nothing
+// changes; a stray % stays.
+func unescaped(text string) string {
+	for {
+		var b strings.Builder
+		for i := 0; i < len(text); i++ {
+			c := text[i]
+			if c == '+' {
+				c = ' '
+			} else if v, err := strconv.ParseUint(text[i+1:min(i+3, len(text))], 16, 8); c == '%' && i+2 < len(text) && err == nil {
+				c, i = byte(v), i+2
+			}
+			b.WriteByte(c)
+		}
+		if b.String() == text {
+			return text
+		}
+		text = b.String()
+	}
+}
+
+// anyHidden: a value, or one in its lists and objects, carries a marker
+// (holdsHidden).
+func anyHidden(v any) bool {
+	switch t := v.(type) {
+	case string:
+		return holdsHidden(t)
+	case []any:
+		return slices.ContainsFunc(t, anyHidden)
+	case map[string]any:
+		for _, x := range t {
+			if anyHidden(x) {
+				return true
+			}
+		}
+	}
+	if fields := jsonFields(v); fields != nil {
+		return anyHidden(fields)
+	}
+	return false
 }
 
 // maskURLPassword hides the password of an address that holds one. Only an
 // address Go parses as Home Assistant does (no character urlsplit drops,
-// no space around it, no password Go cuts short) keeps its user, host, and
-// path: its userinfo ends at the last @ before its path, as both read it.
-// Any other is hidden whole.
+// no space around it, no password Go cuts short) and that holds no other
+// address with a password keeps its user, host, and path: its userinfo
+// ends at the last @ before its path, as both read it. Any other is hidden
+// whole. A second pass changes nothing.
 func maskURLPassword(text string) (string, bool) {
 	if !shownWithPassword(text) {
 		return text, false
@@ -65,7 +138,7 @@ func maskURLPassword(text string) (string, bool) {
 					end = start + i
 				}
 				at := strings.LastIndex(text[start:end], "@")
-				if colon := strings.Index(text[start:start+max(at, 0)], ":"); at >= 0 && colon >= 0 {
+				if colon := strings.Index(text[start:start+max(at, 0)], ":"); at >= 0 && colon >= 0 && !shownWithPassword(text[start+at+1:]) { // a second address with a password: whole
 					return text[:start+colon+1] + secretHidden + text[start+at:], true
 				}
 			}
@@ -134,8 +207,9 @@ func flowValueWhole(field map[string]any, value any) bool {
 
 // formHiddenFields: the paths of a serialized data_schema's fields whose
 // stored value a step that leaves them out may lose: a suggested value the
-// form shows hidden, with no default Home Assistant fills in, or one
-// that differs from it.
+// form shows hidden (or HA NOVA or the NOVA App hid already), with no
+// default Home Assistant fills in, or one not shown to equal it: a default
+// that holds a password or marker may differ from it before hiding.
 func formHiddenFields(fields []any) [][]string {
 	var found [][]string
 	for _, x := range fields {
@@ -149,7 +223,8 @@ func formHiddenFields(fields []any) [][]string {
 			for _, inner := range formHiddenFields(section) {
 				found = append(found, append([]string{name}, inner...))
 			}
-		case (flowValueWhole(field, suggested) || holdsURLPassword(suggested)) && !(fills && reflect.DeepEqual(fill, suggested)):
+		case (flowValueWhole(field, suggested) || holdsURLPassword(suggested) || anyHidden(suggested)) &&
+			!(fills && reflect.DeepEqual(fill, suggested) && !holdsURLPassword(fill) && !anyHidden(fill)):
 			found = append(found, []string{name})
 		}
 	}
@@ -172,8 +247,8 @@ func formLeftOut(form keptForm, body any) [][]string {
 	return out
 }
 
-// markerPath: the keys down to the first value in body that holds the
-// marker; none without one.
+// markerPath: the keys down to the first value in body that holds a
+// marker (anyHidden); none without one.
 func markerPath(body any) []string {
 	fields, _ := body.(map[string]any)
 	for _, key := range sortedKeys(fields) {
@@ -181,7 +256,7 @@ func markerPath(body any) []string {
 			if path := markerPath(inner); path != nil {
 				return append([]string{key}, path...)
 			}
-		} else if plain, err := marshalPlain(fields[key]); err == nil && bytes.Contains(plain, []byte(secretHidden)) {
+		} else if anyHidden(fields[key]) {
 			return []string{key}
 		}
 	}
@@ -229,28 +304,73 @@ func flowHiddenValueSent(paths runtimePaths, endpoint string, body []byte) error
 	return rawFlowSecret{field: name, path: target, hidden: true}
 }
 
-// flowNote: a flow step that leaves out a field whose stored value it may
-// lose (formHiddenFields) says so in its preview; "" for any other item.
-func (n *rawNamer) flowNote(lang, endpoint string, payload map[string]any) string {
+// flowLeftOut: the fields a flow step POST leaves out whose stored value it
+// may lose (formLeftOut), each by its path joined with "/"; none for any
+// other item or without its flow's form (formSecretSet refused the step
+// already).
+func flowLeftOut(paths runtimePaths, endpoint string, payload map[string]any) []any {
 	method, _ := payload["method"].(string)
 	raw, _ := payload["path"].(string)
 	target, _ := relayCorePath(raw)
 	m := rawFlowPath.FindStringSubmatch(target)
-	if n.s == nil || endpoint != "core" || !strings.EqualFold(strings.TrimSpace(method), http.MethodPost) || m == nil || m[2] == "" {
-		return ""
+	if endpoint != "core" || !strings.EqualFold(strings.TrimSpace(method), http.MethodPost) || m == nil || m[2] == "" {
+		return nil
 	}
-	form, err := readFlowForm(n.s.paths, m[2][1:])
-	if err != nil { // formSecretSet refused the step already
-		return ""
+	form, err := readFlowForm(paths, m[2][1:])
+	if err != nil {
+		return nil
 	}
-	var names []string
+	var out []any
 	for _, field := range formLeftOut(form, payload["body"]) {
-		names = append(names, sayText(strings.ReplaceAll(field[len(field)-1], "_", " "), true))
+		out = append(out, strings.Join(field, "/"))
+	}
+	return out
+}
+
+// keepFlowLeftOut keeps item i's flowLeftOut in the plan's basis, before
+// the plan is sealed: its preview says it (flowNote), and its apply sends
+// it only while it leaves out nothing more (flowLeftOutUnchanged).
+func (n *rawNamer) keepFlowLeftOut(i int, endpoint string, payload map[string]any) {
+	if n.s == nil {
+		return
+	}
+	if out := flowLeftOut(n.s.paths, endpoint, payload); out != nil {
+		if n.flows == nil {
+			n.flows = map[string]any{}
+		}
+		n.flows[strconv.Itoa(i)] = out
+	}
+}
+
+// flowNote: a flow step that leaves out a field whose stored value it may
+// lose (keepFlowLeftOut) says so in its preview; "" for any other item.
+func (n *rawNamer) flowNote(lang string, i int) string {
+	left, _ := n.flows[strconv.Itoa(i)].([]any)
+	var names []string
+	for _, x := range left {
+		field, _ := x.(string)
+		names = append(names, sayText(strings.ReplaceAll(field[strings.LastIndex(field, "/")+1:], "_", " "), true))
 	}
 	if len(names) == 0 {
 		return ""
 	}
 	return confirmT(lang, "raw.flow_clears", "fields", sayAll(lang, names))
+}
+
+// flowLeftOutUnchanged runs right before item i, a flow step, is sent:
+// every field it leaves out whose stored value it may lose was in the
+// plan's basis, so its preview said so; an earlier item of the plan may
+// have shown a new form since.
+func flowLeftOutUnchanged(paths runtimePaths, i int, endpoint string, payload, basis map[string]any) error {
+	flows, _ := basis["flows"].(map[string]any)
+	sealed, _ := flows[strconv.Itoa(i)].([]any)
+	for _, x := range flowLeftOut(paths, endpoint, payload) {
+		if field, _ := x.(string); !slices.Contains(sealed, x) {
+			return rawRefusal("flow step", "the setup form now holds a stored value HA NOVA hid for "+strconv.Quote(field[strings.LastIndex(field, "/")+1:])+
+				", which this step leaves out and could clear, and the preview didn't say so")
+		}
+	}
+	return nil
 }
 
 // flowStepClears: why a dialog's declared step can't go on: the form it
@@ -268,5 +388,5 @@ func flowStepClears(paths runtimePaths, flowID, stepID string, body map[string]a
 	if len(names) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("the dialog's form %q holds a stored value HA NOVA hid for %s, which this step leaves out and could clear, so nothing more was sent; plan that step on its own: its preview says so", stepID, strings.Join(names, ", "))
+	return fmt.Sprintf("the dialog's form %q holds a stored value HA NOVA hid for %s, which this step leaves out and could clear, so nothing more was sent; start the dialog again without declared steps and plan this step from the form it answers with: its preview says what may be cleared", stepID, strings.Join(names, ", "))
 }

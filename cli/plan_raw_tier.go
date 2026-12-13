@@ -552,7 +552,8 @@ func rawSnapshotList(s *relaySession) (json.RawMessage, error) {
 // a guarded update replaces (helperKept: helpers, persons, registry rows,
 // voice assistants), each file a write or delete changes (fileKept: its
 // content's hash), each calendar event an update is tiered
-// on (calendarLive), and every config a listener walk read
+// on (calendarLive), the fields each flow step leaves out whose stored
+// value it may lose (keepFlowLeftOut), and every config a listener walk read
 // (rawShoppingList), as a call binds its consumers' (I3); nil when the plan
 // holds none.
 func (n *rawNamer) basis() map[string]any {
@@ -564,7 +565,7 @@ func (n *rawNamer) basis() map[string]any {
 	default:
 		basis["energy"] = numbersByValue(n.prefs) // a stored plan reads its numbers back as float64
 	}
-	for key, read := range map[string]map[string]any{"snapshots": n.deleting, "devices": n.removing, "scenes": n.scenes, "helpers": n.helpers, "files": n.files, "calendars": n.calendars, "renames": n.renames} {
+	for key, read := range map[string]map[string]any{"snapshots": n.deleting, "devices": n.removing, "scenes": n.scenes, "helpers": n.helpers, "files": n.files, "calendars": n.calendars, "renames": n.renames, "flows": n.flows} {
 		if read != nil {
 			basis[key] = read
 		}
