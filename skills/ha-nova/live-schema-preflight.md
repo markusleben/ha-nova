@@ -19,7 +19,8 @@ Neither family has a universal non-persisting navigation or terminal marker;
 absent `last_step` proves nothing. Preview each call's known effect and any
 unknown outcome before confirmation; never navigate them unconfirmed.
 Required secrets, external/progress steps, unknown schemas, and validation
-errors stop in the UI per the owner. A secret field never gets a value from
+errors stop in the UI per the owner; a menu choice or form is never skipped
+for a secret it might ask: the live form decides. A secret field never gets a value from
 chat: one the step can go without (optional, or hidden by its `visible`
 condition for the chosen values) is left out, as the apply's next step says. A
 current value shown as hidden is never submitted: leave the field out where

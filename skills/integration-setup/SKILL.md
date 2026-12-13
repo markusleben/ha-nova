@@ -64,11 +64,11 @@ This iteration follows the shared `../ha-nova/live-schema-preflight.md` contract
 
 Treat every response as authoritative:
 
-- `menu`: returned options only; selection is the bound confirmation for `{"next_step_id":"<choice>"}`. Resolve a bare number: name the selected option before submitting it (`../ha-nova/confirmation.md` → Interactive Choices).
+- `menu`: returned options only; selection is the bound confirmation for `{"next_step_id":"<choice>"}`. Pick the one the request needs, even a sign-in: its form decides. Resolve a bare number: name the selected option before submitting it (`../ha-nova/confirmation.md` → Interactive Choices).
 - `form`: use only fields returned by the live `data_schema`; preview the full body before submitting. For required secrets, never build or submit its body; omit others.
 - validation errors: show the returned field errors and stop; never guess a replacement.
 - `external`, `progress`, or a form requiring a password, PIN/code, OAuth grant, key, token, certificate, or private key: DELETE an agent-started transient flow; restart at **Settings > Devices & services**, using the entry's Configure/Reconfigure or subentry control as appropriate. Preserve pre-existing reauth flows and point at their in-progress card. User-started flows are omitted from `config_entries/flow/progress`; the Relay lacks the frontend-origin header for OAuth redirects. Never ask for or echo the secret; never claim completion.
-  For an agent-started OPTIONS or RECONFIGURE flow, DELETE the transient flow; use the entry's Configure control in the UI.
+  For an agent-started OPTIONS or RECONFIGURE flow, DELETE the transient flow.
 - `create_entry`: verify. A `next_flow` needs its owning operation's fresh preview; unsupported families stop in the UI.
 - `abort`: report the returned reason. For reauth, only `reason == "reauth_successful"` is a success result, and only after config-entry verification.
 
