@@ -29,6 +29,8 @@ type planAction struct {
 	EntityIDs []string       `json:"entity_ids"`
 	Data      map[string]any `json:"data"`
 	Response  bool           `json:"response,omitempty"` // sent with ?return_response
+	// ThenRestart: after the install, check every update, the configuration, then restart (update_then_restart.go)
+	ThenRestart bool `json:"then_restart,omitempty"`
 }
 
 type verbPlan struct {
@@ -116,7 +118,7 @@ func buildCallPlan(e *tierEngine, env *verbEnvelope, req planCallRequest, target
 	for _, t := range targets {
 		frozen = append(frozen, t.EntityID)
 	}
-	action := planAction{Service: req.Service, EntityIDs: frozen, Data: req.Data, Response: req.wantsResponse()}
+	action := planAction{Service: req.Service, EntityIDs: frozen, Data: req.Data, Response: req.wantsResponse(), ThenRestart: req.ThenRestart}
 	plan := storedPlan{Kind: "call", Request: req, Action: action, Basis: callPlanBasis(e, req.Service, frozen, req.Data)}
 	plan, err := sealPlan(e, env, plan, action)
 	env.Action = &action

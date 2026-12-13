@@ -217,7 +217,7 @@ ledger.
 | `energy` | no | preference saves are corrective single-document writes, not enumerable deletes |
 | `service-call` | no | actuating calls are excluded; its grouped manifest is a separate non-destructive tier (`../ha-nova/grouped-change-set.md`) |
 | `backup` | no | backup deletion stays single-target |
-| `updates` | no | Core/OS/App updates stay single-target |
+| `updates` | no | Core/OS/App updates stay single-target; safe Marketplace/HACS updates are one multi-target install (`updates` Install step 3) |
 | `admin` | no | user/person/account deletion stays single-target |
 | `assist` | no | pipeline deletion stays single-target |
 | `fallback` | no | experimental writes never batch |

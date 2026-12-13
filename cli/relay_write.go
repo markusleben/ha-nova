@@ -137,6 +137,11 @@ func (s *relaySession) writeCore(method, path string, body any) (serviceResult, 
 	if err != nil {
 		return serviceResult{}, err
 	}
+	return decodeCoreResult(data)
+}
+
+// decodeCoreResult: Home Assistant's status and body from a core write's envelope data.
+func decodeCoreResult(data json.RawMessage) (serviceResult, error) {
 	var core struct {
 		Status int             `json:"status"`
 		Body   json.RawMessage `json:"body"`

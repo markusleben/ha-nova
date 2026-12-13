@@ -10,7 +10,9 @@ name: Test bed vs HA stable
 # its warning never accepted for a person's account), then the scenario eval
 # (scenarios.mjs: a pass rate per capability area; a change planned at the
 # wrong tier fails it; scenario-eval-<version> artifact and job-summary
-# table). A WARN row in any lane fails the run: a skipped part is no evidence. Outcomes, on the default branch:
+# table), then the update follow-up (then-restart.mjs: a Marketplace stand-in's
+# install, check_config, and one restart under one tap; it restarts Home
+# Assistant, so it runs last). A WARN row in any lane fails the run: a skipped part is no evidence. Outcomes, on the default branch:
 #   - stable == pin, green          -> nothing to do
 #   - stable != pin, green          -> open/update the pin-bump PR
 #   - red (any version)             -> open/update the early-warning issue
@@ -91,7 +93,8 @@ jobs:
             && node scripts/e2e/testbed/www-media.mjs | tee -a "$RUNNER_TEMP/gate.log" \
             && node scripts/e2e/testbed/marketplace.mjs | tee -a "$RUNNER_TEMP/gate.log" \
             && ! grep -q '^WARN' "$RUNNER_TEMP/gate.log" \
-            && node scripts/e2e/testbed/scenarios.mjs; } 2>&1 | tee "$RUNNER_TEMP/testbed.log"
+            && node scripts/e2e/testbed/scenarios.mjs \
+            && node scripts/e2e/testbed/then-restart.mjs; } 2>&1 | tee "$RUNNER_TEMP/testbed.log"
 
       - name: Keep the scenario eval
         if: always()

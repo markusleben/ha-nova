@@ -94,6 +94,10 @@ func sayAsk(e *tierEngine, env *verbEnvelope, plan storedPlan, subject string) a
 	if line := env.everyday; line != nil && line.phoneOpening() != "" {
 		why = append([]string{upperFirst(line.phoneOpening())}, why...)
 	}
+	if plan.Kind == "call" && plan.Action.ThenRestart { // both steps in the title, then which updates, then the guard
+		why = append([]string{confirmT(lang, "then_restart.names", "names", sayList(lang, goal.names))}, why...)
+		goal.whole = confirmT(lang, "then_restart.title", "count", len(plan.Action.EntityIDs))
+	}
 	goal.why = strings.Join(why, ". ")
 	return goal
 }

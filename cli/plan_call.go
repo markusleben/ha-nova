@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const planCallUsage = `ha-nova plan call <domain.service> [<entity_id>…] [--match "<phrase>"] [--area <area_id>] [--device <device_id>] [--set k=v]… [--data-file <file>] [--response] [--skill <owner>]`
+const planCallUsage = `ha-nova plan call <domain.service> [<entity_id>…] [--match "<phrase>"] [--area <area_id>] [--device <device_id>] [--set k=v]… [--data-file <file>] [--response] [--skill <owner>] [--then-restart]`
 
 const planCallHelp = planCallUsage + `
 
@@ -30,8 +30,9 @@ type planCallRequest struct {
 	Data      map[string]any `json:"data"`
 	// Skill: the owning skill an owned service is called from (--skill);
 	// Response: the call returns Home Assistant's service_response.
-	Skill    string `json:"skill,omitempty"`
-	Response bool   `json:"response,omitempty"`
+	Skill       string `json:"skill,omitempty"`
+	Response    bool   `json:"response,omitempty"`
+	ThenRestart bool   `json:"then_restart,omitempty"` // --then-restart (update_then_restart.go)
 }
 
 func runPlanCommand(paths runtimePaths, args []string) int { return planVerb(nil, paths, args) }
@@ -79,6 +80,7 @@ func runCallVerb(call *verbCall, paths runtimePaths, verb, flagSetName, help str
 	fs.StringVar(&dataFile, "data-file", "", "JSON object of service data; --set overrides its keys")
 	fs.StringVar(&req.Skill, "skill", "", "the owning skill an owned service is called from, e.g. ha-nova:mqtt")
 	fs.BoolVar(&req.Response, "response", false, "return the service's response data (result); implied for weather.get_forecasts, calendar.get_events, todo.get_items")
+	fs.BoolVar(&req.ThenRestart, "then-restart", false, "update.install of Marketplace/HACS updates only: then check each update and the configuration, and restart Home Assistant once")
 	positional, err := parseVerbArgs(fs, &opts, args, help)
 	if err == nil {
 		err = req.parse(positional, sets, dataFile)
@@ -231,8 +233,16 @@ func computeCallPlan(s *relaySession, env *verbEnvelope, req planCallRequest) (*
 	if failure := e.marketplaceRefusal(env, req, targets); failure != nil {
 		return nil, storedPlan{}, failure
 	}
+	if failure := e.thenRestartRefusal(env, req, targets); failure != nil {
+		return nil, storedPlan{}, failure
+	}
 	if refusal := e.evaluate(req, targets); refusal != nil {
 		return e, storedPlan{}, refuse(env, *refusal) // e: call's no-op check (noChangeCall)
+	}
+	if req.ThenRestart {
+		if failure := e.restartAlone(env); failure != nil {
+			return nil, storedPlan{}, failure
+		}
 	}
 	plan, err := buildCallPlan(e, env, req, targets)
 	return e, plan, err
@@ -513,6 +523,9 @@ func (e *tierEngine) evaluate(req planCallRequest, targets []verbTarget) *tierRe
 	}
 	for _, group := range e.groups { // its consumers react to the leaves' change
 		e.scanConsumers(group, 0, stateDelta{})
+	}
+	if req.ThenRestart {
+		e.restartStep()
 	}
 	e.checkManagers()
 	e.callServiceListeners() // last: every call above, and each listener's own, may set one off; a manager's calls aren't read
