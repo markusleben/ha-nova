@@ -19,7 +19,7 @@ func guardRawRequest(paths runtimePaths, opts verbOptions, endpoint string, body
 	if payload, _ := decodeObject(body); endpoint == "supervisor" && rawSupervisorWrite(payload) { // relay and ha_read: reads only
 		return nil, rawRefusal("Supervisor write", "an App install, uninstall, or options change goes through ha-nova plan raw (ha_plan kind raw in chat apps), then ha-nova apply"), nil
 	}
-	return guardRaw(endpoint, body, func() (error, error) {
+	return guardRaw(paths, endpoint, body, func() (error, error) {
 		if refusal, err := formSecretSet(paths, nil, endpoint, body); refusal != nil || err != nil {
 			return refusal, err
 		}
@@ -31,7 +31,7 @@ func guardRawRequest(paths runtimePaths, opts verbOptions, endpoint string, body
 // it at planning and again right before each item is sent (live registry,
 // the flow forms an earlier item got back, an App's settings form).
 func guardRawRequestIn(s *relaySession, endpoint string, body []byte) (send []byte, refusal, err error) {
-	send, refusal, err = guardRaw(endpoint, body, func() (error, error) {
+	send, refusal, err = guardRaw(s.paths, endpoint, body, func() (error, error) {
 		if refusal, err := formSecretSet(s.paths, s.flowForms, endpoint, body); refusal != nil || err != nil {
 			return refusal, err
 		}
@@ -151,7 +151,7 @@ func rawLogRefusal(endpoint string, payload map[string]any) error {
 	return rawRefusal("log read", rawLogNext)
 }
 
-func guardRaw(endpoint string, body []byte, accessTarget func() (refusal, err error)) (send []byte, refusal, err error) {
+func guardRaw(paths runtimePaths, endpoint string, body []byte, accessTarget func() (refusal, err error)) (send []byte, refusal, err error) {
 	if payload, _ := decodeObject(body); rawLogRefusal(endpoint, payload) != nil {
 		return nil, rawLogRefusal(endpoint, payload), nil
 	}
@@ -177,7 +177,7 @@ func guardRaw(endpoint string, body []byte, accessTarget func() (refusal, err er
 		return nil, nil, fmt.Errorf("unknown Relay endpoint %q; nothing was sent", endpoint)
 	}
 	if !rawRelayRead(endpoint, body) && holdsHiddenValue(body) { // first: the clearest words for a marker carried back
-		if refusal := flowHiddenValueSent(endpoint, body); refusal != nil {
+		if refusal := flowHiddenValueSent(paths, endpoint, body); refusal != nil {
 			return nil, refusal, nil
 		}
 		return nil, rawRefusal("write", hiddenValueNext), nil

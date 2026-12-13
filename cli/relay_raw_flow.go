@@ -169,11 +169,11 @@ var (
 // flowIDPattern: a flow id as Home Assistant makes it, safe as a file name.
 var flowIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-// flowForm: what a flow's newest file keeps of its last form, each field
+// keptForm: what a flow's newest file keeps of its last form, each field
 // by its path (a section's name, then the field's): its secret fields, and
 // those whose current value HA NOVA hid and only the form held
 // (formHiddenFields).
-type flowForm struct {
+type keptForm struct {
 	Secrets [][]string `json:"secrets"`
 	Hidden  [][]string `json:"hidden,omitempty"`
 }
@@ -181,22 +181,22 @@ type flowForm struct {
 // readFlowForm: a flow's newest file; none without a file or with one
 // holding null; an older file holds the secret fields alone; an unreadable
 // file is an error.
-func readFlowForm(paths runtimePaths, flowID string) (flowForm, error) {
+func readFlowForm(paths runtimePaths, flowID string) (keptForm, error) {
 	files, err := flowFormFiles(paths, flowID)
 	if err != nil || len(files) == 0 {
-		return flowForm{}, err
+		return keptForm{}, err
 	}
 	data, err := os.ReadFile(files[len(files)-1])
 	switch {
 	case errors.Is(err, fs.ErrNotExist): // pruned since: untouched for 30 days
-		return flowForm{}, nil
+		return keptForm{}, nil
 	case err != nil:
-		return flowForm{}, err
+		return keptForm{}, err
 	}
-	var form flowForm
+	var form keptForm
 	if json.Unmarshal(data, &form.Secrets) != nil {
 		if err := json.Unmarshal(data, &form); err != nil {
-			return flowForm{}, fmt.Errorf("%s: %w", files[len(files)-1], err)
+			return keptForm{}, fmt.Errorf("%s: %w", files[len(files)-1], err)
 		}
 	}
 	return form, nil
@@ -291,7 +291,10 @@ func flowAnswered(paths runtimePaths, method, raw string, data json.RawMessage) 
 		}
 	}
 	file := flowFormFile(paths, flowID, at)
-	out, err := json.Marshal(flowForm{Secrets: secrets, Hidden: hidden})
+	out, err := json.Marshal(secrets) // the shape an older HA NOVA reads, while it says all
+	if len(hidden) > 0 {
+		out, err = json.Marshal(keptForm{Secrets: secrets, Hidden: hidden})
+	}
 	if err == nil {
 		err = os.MkdirAll(filepath.Dir(file), 0o700)
 	}
