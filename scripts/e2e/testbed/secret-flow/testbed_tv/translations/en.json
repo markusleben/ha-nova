@@ -1,0 +1,32 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Already configured",
+      "reconfigure_successful": "The TV's sign-in was changed."
+    },
+    "step": {
+      "reconfigure": {
+        "title": "Change the TV's setup",
+        "menu_options": {
+          "reconfigure_auth": "Sign-in"
+        }
+      },
+      "reconfigure_auth": {
+        "title": "Sign-in",
+        "description": "Choose how HA talks to the TV: locally only, or through the TV maker's cloud with an API key.",
+        "data": {
+          "auth_method": "Sign-in",
+          "api_key": "Cloud API key"
+        }
+      }
+    }
+  },
+  "selector": {
+    "auth_method": {
+      "options": {
+        "none": "Local only (no cloud)",
+        "cloud": "Cloud (API key)"
+      }
+    }
+  }
+}

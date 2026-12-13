@@ -30,10 +30,11 @@ var rawFlowPath = regexp.MustCompile(`^(/api/(?:config/config_entries/(?:(?:opti
 
 // rawFlowSecret: a flow that sets or asks for field, a secret; path is the
 // flow step a DELETE cancels. optional: the form it asks with can go
-// without every secret field it has (formSecretAsk).
+// without every secret field it has (formSecretAsk); shown names those it
+// needs only when the user's choices show them.
 type rawFlowSecret struct {
-	field, path string
-	optional    bool
+	field, path, shown string
+	optional           bool
 }
 
 func (r rawFlowSecret) Error() string {
@@ -48,21 +49,23 @@ func (r rawFlowSecret) place() string {
 }
 
 // next: the setup isn't finished. A step that can go without its secret
-// fields leaves them out, in any flow; one that needs a secret is completed
-// in Home Assistant.
+// fields leaves them out, in any flow; one that needs a secret, or a value
+// it holds kept, is completed in Home Assistant. Only a flow the agent
+// started is cancelled.
 func (r rawFlowSecret) next() string {
-	ui := "complete that step in Home Assistant under " + r.place()
-	cancel := ". If you started this flow, cancel it with a plan (core DELETE " + r.path + ") so they start it there; leave one Home Assistant started (a discovered device, a reauthentication) as it is: it waits there for them."
-	if strings.HasPrefix(r.path, "/api/config/config_entries/options/") {
-		cancel = " and cancel this flow with a plan (core DELETE " + r.path + ")."
+	ui := "tell them to complete that step in Home Assistant under " + r.place() +
+		". If you started this flow, cancel it with a plan (core DELETE " + r.path + ") so they start it there; leave one Home Assistant started (a discovered device, a reauthentication) or the user opened as it is: it waits there for them."
+	if !r.optional {
+		return "The setup isn't finished: its next step needs " + r.field + ", a password or other secret, and secrets don't belong in a chat: never ask the user for " + r.field + " here. " +
+			strings.ToUpper(ui[:1]) + ui[1:]
 	}
-	if r.optional {
-		return "The setup isn't finished: its next step has " + r.field + ", a password or other secret it can go without, and secrets don't belong in a chat: never ask the user for " + r.field + " here. " +
-			"Leave " + r.field + " out of the step (no value at all) and send only the fields the user chose, with the usual preview; leaving it out may clear a value it holds now: say so in the preview. " +
-			"Only if they want to set it, or Home Assistant answers that the step needs it: tell them to " + ui + cancel
+	shown := ""
+	if r.shown != "" {
+		shown = r.shown + " shows only for some choices on this form and is needed when it shows: leave it out only with choices that hide it. "
 	}
-	return "The setup isn't finished: its next step needs " + r.field + ", a password or other secret, and secrets don't belong in a chat: never ask the user for " + r.field + " here. " +
-		"Tell them to " + ui + cancel
+	return "The setup isn't finished: its next step has " + r.field + ", a password or other secret it can go without, and secrets don't belong in a chat: never ask the user for " + r.field + " here. " +
+		"Leave " + r.field + " out of the step (no value at all) and send only the fields the user chose, with the usual preview; leaving it out may clear a value it holds now: say so in the preview. " + shown +
+		"Only if they want to set or keep it, or Home Assistant answers that the step needs it: " + ui
 }
 
 // flowStepSecret: a flow step POST that sets a field whose name says it is
@@ -262,6 +265,11 @@ func flowAnswered(paths runtimePaths, method, raw string, data json.RawMessage) 
 		}
 		asks = formSecretAsk(found, flow)
 	}
+	defer func() {
+		if unkept != nil && asks != nil { // a later plan can't check this form's secret fields: none is left out there
+			asks.optional, asks.shown = false, ""
+		}
+	}()
 	if asks == nil && err == nil && len(files) == 0 {
 		return flow, nil, nil
 	}
@@ -334,39 +342,48 @@ func noteFlowForms(s *relaySession, env *verbEnvelope) {
 }
 
 // formSecret: a secret field of a form, by its path (in a collapsible
-// section, its name first). required: Home Assistant refuses the step
-// without it, as far as the form shows.
+// section, its name first), and what the step needs of it.
 type formSecret struct {
-	path     []string
-	required bool
+	path []string
+	need secretNeed
 }
+
+type secretNeed int
+
+const (
+	secretOptional  secretNeed = iota // marked optional
+	secretWhenShown                   // required, but a visible condition (HA 2026.11+) hides it for some choices
+	secretRequired                    // required, or marked neither way
+)
 
 // formSecretFields: a serialized data_schema's secret fields: one marked
 // secret or a password box, or a text field whose name says it is
 // (secretFlowField); a number, toggle, or choice is never one by its name.
-// One the step can go without is marked optional, or has a default Home
-// Assistant fills in, or shows only for some values (a visible condition,
-// HA 2026.11+, its section's too); any other is required. shown: its
-// section always shows.
+// shown: its section always shows (its own visible condition).
 func formSecretFields(fields []any, shown bool) []formSecret {
 	var found []formSecret
 	for _, x := range fields {
 		field := jsonFields(x)
 		selector := jsonFields(field["selector"])
 		_, text := selector["text"]
-		_, fills := field["default"]
 		name, _ := field["name"].(string)
 		always := shown && alwaysShown(field["visible"])
 		switch section, ok := field["schema"].([]any); {
 		case name == "":
 		case ok && field["type"] == "expandable":
 			for _, inner := range formSecretFields(section, always) {
-				found = append(found, formSecret{path: append([]string{name}, inner.path...), required: inner.required})
+				found = append(found, formSecret{path: append([]string{name}, inner.path...), need: inner.need})
 			}
 		case field["secret"] == true || jsonFields(selector["text"])["type"] == "password",
 			(field["type"] == "string" || text) && secretFlowField(field):
-			optional := field["optional"] == true && field["required"] != true
-			found = append(found, formSecret{path: []string{name}, required: always && !optional && !fills})
+			need := secretRequired
+			switch {
+			case field["optional"] == true && field["required"] != true:
+				need = secretOptional
+			case !always:
+				need = secretWhenShown
+			}
+			found = append(found, formSecret{path: []string{name}, need: need})
 		}
 	}
 	return found
@@ -380,17 +397,21 @@ func alwaysShown(visible any) bool {
 }
 
 // formSecretAsk: the hand-off for a form with secret fields: the first one
-// it requires, else all of them, which the step can leave out; nil without.
+// it requires, else all of them, which the step can leave out (shown: those
+// it needs when they show); nil without.
 func formSecretAsk(found []formSecret, flow string) *rawFlowSecret {
-	if i := slices.IndexFunc(found, func(f formSecret) bool { return f.required }); i >= 0 {
+	if i := slices.IndexFunc(found, func(f formSecret) bool { return f.need == secretRequired }); i >= 0 {
 		return &rawFlowSecret{field: found[i].path[len(found[i].path)-1], path: flow}
 	}
 	if len(found) == 0 {
 		return nil
 	}
-	var names []string
+	var names, shown []string
 	for _, f := range found {
 		names = append(names, f.path[len(f.path)-1])
+		if f.need == secretWhenShown {
+			shown = append(shown, f.path[len(f.path)-1])
+		}
 	}
-	return &rawFlowSecret{field: strings.Join(names, ", "), path: flow, optional: true}
+	return &rawFlowSecret{field: strings.Join(names, ", "), path: flow, shown: strings.Join(shown, ", "), optional: true}
 }

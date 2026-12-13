@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 )
@@ -26,11 +27,11 @@ func flowFormAnswer(t *testing.T, id string, schema []any) json.RawMessage {
 	return data
 }
 
-// A form's secret field that the step can go without (optional, a default
-// Home Assistant fills in, or shown only for some values, its section's
-// condition too) asks to be left out; one the form requires, always shown,
-// keeps the hand-off to Home Assistant, and so does a field that says
-// neither (fail closed).
+// A form's secret field that the step can go without (optional, or shown
+// only for some values, its section's condition too, which the hand-off
+// names) asks to be left out; one the form requires, always shown, keeps the
+// hand-off to Home Assistant, a default or not, and so does a field that
+// says neither (fail closed).
 func TestFlowFormSecretAskLeavesOutWhatTheStepCanGoWithout(t *testing.T) {
 	key := func(extra map[string]any) map[string]any {
 		field := map[string]any{"name": "api_key", "type": "string"}
@@ -41,38 +42,59 @@ func TestFlowFormSecretAskLeavesOutWhatTheStepCanGoWithout(t *testing.T) {
 	}
 	pat := map[string]any{"field": "auth_method", "value": "pat"}
 	for _, tc := range []struct {
-		name     string
-		schema   []any
-		field    string
-		optional bool
+		name         string
+		schema       []any
+		field, shown string
+		optional     bool
 	}{
-		{"optional", samsungtvAuthForm(key(map[string]any{"optional": true})), "api_key", true},
-		{"optional with an empty default", samsungtvAuthForm(key(map[string]any{"optional": true, "default": ""})), "api_key", true},
-		{"required", samsungtvAuthForm(key(map[string]any{"required": true})), "api_key", false},
-		{"required with a default", samsungtvAuthForm(key(map[string]any{"required": true, "default": "x"})), "api_key", true},
-		{"required, shown for another choice", samsungtvAuthForm(key(map[string]any{"required": true, "visible": pat})), "api_key", true},
-		{"required, shown for a list of conditions", samsungtvAuthForm(key(map[string]any{"required": true, "visible": []any{pat}})), "api_key", true},
-		{"required, never shown", samsungtvAuthForm(key(map[string]any{"required": true, "visible": false})), "api_key", true},
-		{"required, always shown", samsungtvAuthForm(key(map[string]any{"required": true, "visible": true})), "api_key", false},
-		{"required, an empty condition list", samsungtvAuthForm(key(map[string]any{"required": true, "visible": []any{}})), "api_key", false},
-		{"neither required nor optional", samsungtvAuthForm(key(nil)), "api_key", false},
-		{"optional and marked both", samsungtvAuthForm(key(map[string]any{"optional": true, "required": true})), "api_key", false},
-		{"in a section shown for another choice", []any{map[string]any{"name": "cloud", "type": "expandable", "visible": pat, "schema": []any{key(map[string]any{"required": true})}}}, "api_key", true},
-		{"in an always shown section", []any{map[string]any{"name": "cloud", "type": "expandable", "schema": []any{key(map[string]any{"required": true})}}}, "api_key", false},
-		{"one optional, one required", append(samsungtvAuthForm(key(map[string]any{"optional": true})), map[string]any{"name": "password", "required": true, "type": "string"}), "password", false},
-		{"two optional", append(samsungtvAuthForm(key(map[string]any{"optional": true})), map[string]any{"name": "token", "optional": true, "type": "string"}), "api_key, token", true},
+		{"optional", samsungtvAuthForm(key(map[string]any{"optional": true})), "api_key", "", true},
+		{"optional with an empty default", samsungtvAuthForm(key(map[string]any{"optional": true, "default": ""})), "api_key", "", true},
+		{"optional, shown for another choice", samsungtvAuthForm(key(map[string]any{"optional": true, "visible": pat})), "api_key", "", true},
+		{"required", samsungtvAuthForm(key(map[string]any{"required": true})), "api_key", "", false},
+		{"required with a default", samsungtvAuthForm(key(map[string]any{"required": true, "default": "x"})), "api_key", "", false},
+		{"required, shown for another choice", samsungtvAuthForm(key(map[string]any{"required": true, "visible": pat})), "api_key", "api_key", true},
+		{"required, shown for a list of conditions", samsungtvAuthForm(key(map[string]any{"required": true, "visible": []any{pat}})), "api_key", "api_key", true},
+		{"required, never shown", samsungtvAuthForm(key(map[string]any{"required": true, "visible": false})), "api_key", "api_key", true},
+		{"required, always shown", samsungtvAuthForm(key(map[string]any{"required": true, "visible": true})), "api_key", "", false},
+		{"required, an empty condition list", samsungtvAuthForm(key(map[string]any{"required": true, "visible": []any{}})), "api_key", "", false},
+		{"neither required nor optional", samsungtvAuthForm(key(nil)), "api_key", "", false},
+		{"optional and marked both", samsungtvAuthForm(key(map[string]any{"optional": true, "required": true})), "api_key", "", false},
+		{"in a section shown for another choice", []any{map[string]any{"name": "cloud", "type": "expandable", "visible": pat, "schema": []any{key(map[string]any{"required": true})}}}, "api_key", "api_key", true},
+		{"in an always shown section", []any{map[string]any{"name": "cloud", "type": "expandable", "schema": []any{key(map[string]any{"required": true})}}}, "api_key", "", false},
+		{"one optional, one required", append(samsungtvAuthForm(key(map[string]any{"optional": true})), map[string]any{"name": "password", "required": true, "type": "string"}), "password", "", false},
+		{"two optional", append(samsungtvAuthForm(key(map[string]any{"optional": true})), map[string]any{"name": "token", "optional": true, "type": "string"}), "api_key, token", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			paths, _ := rawRelay(t, nil)
 			_, asks, unkept := flowAnswered(paths, http.MethodPost, "/api/config/config_entries/flow/f1", flowFormAnswer(t, "f1", tc.schema))
-			if unkept != nil || asks == nil || asks.field != tc.field || asks.optional != tc.optional {
+			if unkept != nil || asks == nil || asks.field != tc.field || asks.shown != tc.shown || asks.optional != tc.optional {
 				t.Fatalf("asks %+v, unkept %v", asks, unkept)
 			}
 			secrets, err := readFlowForm(paths, "f1")
 			if err != nil || len(secrets) == 0 {
 				t.Fatalf("kept %v, %v", secrets, err)
 			}
+			if next := asks.next(); tc.shown != "" && !strings.Contains(next, "api_key shows only for some choices on this form and is needed when it shows: leave it out only with choices that hide it") {
+				t.Fatalf("next %q", next)
+			}
 		})
+	}
+}
+
+// A form HA NOVA couldn't keep keeps the strict hand-off: a later plan
+// couldn't check its secret fields, so none is left out there.
+func TestFlowFormNotKeptHandsOffEvenAnOptionalSecret(t *testing.T) {
+	paths, _ := rawRelay(t, nil)
+	if err := os.MkdirAll(paths.CacheDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(flowFormDir(paths), []byte("not a folder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, asks, unkept := flowAnswered(paths, http.MethodPost, "/api/config/config_entries/flow/f1",
+		flowFormAnswer(t, "f1", samsungtvAuthForm(map[string]any{"name": "api_key", "optional": true, "type": "string"})))
+	if unkept == nil || asks == nil || asks.optional || !strings.Contains(asks.next(), "needs api_key") {
+		t.Fatalf("asks %+v, unkept %v", asks, unkept)
 	}
 }
 

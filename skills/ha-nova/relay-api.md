@@ -352,7 +352,7 @@ Update flow:
 Use the live current options step as the update merge base:
 
 - read current field values from `description.suggested_value`
-- a value shown as hidden is a secret: never submit it; hand the form to the Home Assistant UI
+- a value shown as hidden is a secret: never submit it; leave the field out where the step can go without it (the preview says it may clear that value), else hand the form to the Home Assistant UI
 - if a requested field is exposed but lacks `description.suggested_value`, fail loud instead of guessing the current value
 - carry forward unchanged required fields
 - do not submit read-only fields
@@ -404,7 +404,7 @@ Rules:
 - each response's `type`, `data_schema`, `menu_options`, `flow_id`, and `step_id` define the next action
 - form submit bodies contain only fields exposed by the current live step
 - `config_entries/flow/progress` omits flows whose `context.source` is `user`; a relay-started add flow cannot rely on appearing as an in-progress UI card
-- a credential-bearing, external/OAuth, or progress step from a relay-started add flow is canceled and restarted in the HA UI; the Relay also does not provide the frontend-origin header used to construct OAuth redirects
+- a credential-requiring, external/OAuth, or progress step from a relay-started add flow is canceled and restarted in the HA UI; the Relay also does not provide the frontend-origin header used to construct OAuth redirects
 - pre-existing reauth flows are preserved and continue through their matching Home Assistant UI card when one of those UI-only steps is reached
 - add verification uses terminal `result.entry_id`, or a constrained before/after `config_entries/get` diff when it is absent
 - successful reauth uses terminal abort reason `reauth_successful`, the same surviving `entry_id`, and absence of the completed pending flow

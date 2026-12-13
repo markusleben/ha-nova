@@ -196,7 +196,7 @@ func TestPlanRawFlowFormsFileAndOptionsHandOff(t *testing.T) {
 	_, env := planRaw(t, paths, `[{"endpoint":"core","payload":{"method":"POST","path":"/api/config/config_entries/options/flow","body":{"handler":"e1"}}}]`)
 	exit, env := applyRaw(t, paths, env)
 	if exit != 0 || !strings.Contains(env.NextStep, "Leave entry out of the step") ||
-		!strings.Contains(env.NextStep, "tell them to complete that step in Home Assistant under Settings > Devices & services and cancel this flow with a plan (core DELETE /api/config/config_entries/options/flow/o1)") {
+		!strings.Contains(env.NextStep, "tell them to complete that step in Home Assistant under Settings > Devices & services. If you started this flow, cancel it with a plan (core DELETE /api/config/config_entries/options/flow/o1)") {
 		t.Fatalf("options form: exit %d next_step %q %+v", exit, env.NextStep, env.Error)
 	}
 	write("{")

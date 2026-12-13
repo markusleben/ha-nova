@@ -26,6 +26,7 @@ COMPOSE=(docker compose -f "$HERE/docker-compose.yml")
 if [[ -n "$OVERLAY" ]]; then COMPOSE+=(-f "$OVERLAY/docker-compose.yml"); fi
 # TESTBED_FILES=1: the Relay reads and writes /config (docker-compose.files.yml).
 # TESTBED_REPAIR=1: a fixable repair with a one-form fix dialog (agent-repair.mjs).
+# TESTBED_SECRET_FLOW=1: a TV whose reconfigure form has a conditional API key (agent-secret-flow.mjs).
 if [[ "${TESTBED_FILES:-}" == 1 ]]; then COMPOSE+=(-f "$HERE/docker-compose.files.yml"); fi
 start_ts=$(date +%s)
 
@@ -72,6 +73,9 @@ if [[ -n "$OVERLAY" ]]; then cp -R "$OVERLAY/config/." "$STATE/config/"; fi
 if [[ "${TESTBED_REPAIR:-}" == 1 ]]; then # a fixable repair whose dialog asks one name (agent-repair.mjs)
   mkdir -p "$STATE/config/custom_components" && cp -R "$HERE/repair-flow/testbed_repair" "$STATE/config/custom_components/"
   printf 'testbed_repair:\n' >> "$STATE/config/configuration.yaml"
+fi
+if [[ "${TESTBED_SECRET_FLOW:-}" == 1 ]]; then # a TV whose reconfigure form has a conditional API key (agent-secret-flow.mjs)
+  mkdir -p "$STATE/config/custom_components" && cp -R "$HERE/secret-flow/testbed_tv" "$STATE/config/custom_components/"
 fi
 if [[ "${TESTBED_RADIO:-}" == 1 ]]; then # stand-ins for Matter and Z-Wave JS: a code adds a device (scenarios/matter.mjs, zwave.mjs)
   mkdir -p "$STATE/config/custom_components" && cp -R "$HERE"/radio/. "$STATE/config/custom_components/"
